@@ -5,6 +5,7 @@ import { AuthProvider } from '@/components/AuthProvider';
 import Navbar from '@/components/Navbar';
 import SwipeBackProvider from '@/components/SwipeBackProvider';
 import ThemeProvider from '@/components/ThemeProvider';
+import DisclaimerGate from '@/components/DisclaimerGate';
 
 export const metadata: Metadata = {
   title: 'Canada Chat',
@@ -38,8 +39,10 @@ export default function RootLayout({
         <ThemeProvider>
           <AuthProvider>
             <SwipeBackProvider>
-              <Navbar />
-              <main className="flex-1 min-h-0">{children}</main>
+              <DisclaimerGate>
+                <Navbar />
+                <main className="flex-1 min-h-0">{children}</main>
+              </DisclaimerGate>
             </SwipeBackProvider>
           </AuthProvider>
         </ThemeProvider>

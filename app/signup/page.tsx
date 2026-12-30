@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
+import { DISCLAIMER_TEXT } from '@/lib/disclaimer';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -108,6 +109,9 @@ export default function SignupPage() {
               placeholder="Minimum 6 characters"
             />
           </div>
+          <p className="text-sm text-gray-600 dark:text-slate-400 bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-3">
+            {DISCLAIMER_TEXT}
+          </p>
           <div className="flex items-start gap-3 pt-1">
             <input
               type="checkbox"
@@ -117,7 +121,7 @@ export default function SignupPage() {
               className="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-slate-600 text-red-600 focus:ring-red-500 cursor-pointer flex-shrink-0"
             />
             <label htmlFor="consent" className="text-sm text-gray-600 dark:text-slate-400 cursor-pointer">
-              I agree to the{' '}
+              I understand the disclaimer above and agree to the{' '}
               <Link href="/privacy" className="text-red-600 font-medium hover:underline">
                 Privacy Policy
               </Link>{' '}

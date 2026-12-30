@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { DISCLAIMER_TEXT } from '@/lib/disclaimer';
 
 interface TermsAcceptanceModalProps {
   userId: string;
@@ -52,6 +53,7 @@ export default function TermsAcceptanceModal({ userId, onAccepted }: TermsAccept
             Canada Chat is a <strong>peer-to-peer community</strong> for PR applicants. It is{' '}
             <strong>not</strong> an official government resource or legal advice service.
           </p>
+          <p className="font-medium text-gray-800">{DISCLAIMER_TEXT}</p>
 
           <div>
             <h3 className="font-semibold text-gray-800 mb-1">Community Rules</h3>
