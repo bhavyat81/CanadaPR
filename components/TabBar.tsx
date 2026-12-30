@@ -7,6 +7,7 @@ import { Bell, Home, Settings, Shield, Users } from 'lucide-react';
 import { useAuth } from './AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { isAllowlistedAdminEmail } from '@/lib/admin';
+import { useI18n } from '@/lib/i18n';
 
 const BASE_TABS = [
   { href: '/welcome', label: 'Home', icon: Home },
@@ -18,6 +19,7 @@ const BASE_TABS = [
 export default function TabBar() {
   const { user } = useAuth();
   const pathname = usePathname();
+  const { t } = useI18n();
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -30,7 +32,15 @@ export default function TabBar() {
     });
   }, [user]);
 
-  if (!user || pathname.startsWith('/chat')) return null;
+  if (!user || pathname.startsWith('/chat') || pathname.startsWith('/dm')) return null;
+
+  const labels: Record<string, string> = {
+    '/welcome': t('home'),
+    '/groups': t('groups'),
+    '/updates': t('updates'),
+    '/settings': t('settings'),
+    '/admin': t('admin'),
+  };
 
   const tabs = isAdmin
     ? [...BASE_TABS, { href: '/admin', label: 'Admin', icon: Shield }]
@@ -57,7 +67,7 @@ export default function TabBar() {
               <span className={`inline-flex items-center justify-center w-12 h-7 rounded-full ${active ? 'bg-red-50 dark:bg-red-950' : ''}`}>
                 <Icon className="w-5 h-5" strokeWidth={1.8} />
               </span>
-              {tab.label}
+              {labels[tab.href] ?? tab.label}
             </Link>
           );
         })}

@@ -15,11 +15,15 @@ import { useTheme } from '@/components/ThemeProvider';
 import { resolvePrimaryGroupKey } from '@/lib/primaryGroup';
 import { getCategoryLabel } from '@/lib/categories';
 import { formatMonth } from '@/lib/months';
+import { useI18n, type AppLanguage } from '@/lib/i18n';
+import { loadPremiumStatus } from '@/lib/premium';
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
   const { preference, setPreference } = useTheme();
+  const { t, language, setLanguage } = useI18n();
   const router = useRouter();
+  const [showSupporterBadge, setShowSupporterBadge] = useState(true);
   const [notificationsOn, setNotificationsOn] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
   const [notificationMessage, setNotificationMessage] = useState('');
@@ -62,6 +66,7 @@ export default function SettingsPage() {
       if (!error) setIsAdmin(!!data);
       else setIsAdmin(isAllowlistedAdminEmail(user.email));
     });
+    loadPremiumStatus().then((status) => setShowSupporterBadge(status.show_supporter_badge));
   }, [user]);
 
   const handleToggleNotifications = async () => {
@@ -143,7 +148,36 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="max-w-md mx-auto space-y-4">
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">Settings</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">{t('settings')}</h1>
+
+        <button
+          onClick={() => router.push('/premium')}
+          className="w-full bg-[#B3121C] text-white rounded-2xl px-4 py-3 min-h-[68px] text-left"
+        >
+          <span className="block text-[16px] font-semibold">{t('premiumTitle')}</span>
+          <span className="block text-[14px] text-white/80">{t('premiumPrice')}</span>
+        </button>
+        <button
+          onClick={() => router.push('/support')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]"
+        >
+          <span className="block text-[16px] font-semibold">{t('support')}</span>
+          <span className="block text-[14px] text-gray-500">{t('supportTitle')}</span>
+        </button>
+        <button
+          onClick={() => router.push('/messages')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]"
+        >
+          <span className="block text-[16px] font-semibold">{t('directMessages')}</span>
+          <span className="block text-[14px] text-gray-500">{t('messages')}</span>
+        </button>
+        <button
+          onClick={() => router.push('/pria')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]"
+        >
+          <span className="block text-[16px] font-semibold">{t('askPria')}</span>
+          <span className="block text-[14px] text-gray-500">PRia</span>
+        </button>
 
         <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04] flex items-center gap-4">
           <UserAvatar avatar={avatar} userId={user.id} role={role} size={64} />
@@ -191,7 +225,41 @@ export default function SettingsPage() {
         </section>
 
         <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
-          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">Appearance</h2>
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">{t('language')}</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              ['en', t('english')],
+              ['hi', t('hindi')],
+              ['pa', t('punjabi')],
+              ['fr', t('french')],
+            ] as Array<[AppLanguage, string]>).map(([code, label]) => (
+              <button
+                key={code}
+                onClick={() => setLanguage(code)}
+                className={`min-h-[44px] rounded-xl text-[14px] font-semibold ${language === code ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">{t('showSupporterBadge')}</h2>
+          <button
+            onClick={async () => {
+              const next = !showSupporterBadge;
+              setShowSupporterBadge(next);
+              await supabase.rpc('set_supporter_badge_visible', { p_visible: next });
+            }}
+            className={`w-full min-h-[44px] rounded-xl font-semibold ${showSupporterBadge ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700'}`}
+          >
+            {showSupporterBadge ? '♥ On' : 'Off'}
+          </button>
+        </section>
+
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">{t('appearance')}</h2>
           <div className="grid grid-cols-3 gap-2">
             {(['light', 'dark', 'system'] as const).map((option) => (
               <button
@@ -199,14 +267,14 @@ export default function SettingsPage() {
                 onClick={() => setPreference(option)}
                 className={`min-h-[44px] rounded-xl text-[14px] font-semibold capitalize ${preference === option ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100'}`}
               >
-                {option}
+                {option === 'light' ? t('light') : option === 'dark' ? t('dark') : t('system')}
               </button>
             ))}
           </div>
         </section>
 
         <button onClick={() => router.push('/help')} className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]">
-          <span className="block text-[16px] font-semibold">Help</span>
+          <span className="block text-[16px] font-semibold">{t('help')}</span>
           <span className="block text-[14px] text-gray-500">How to use the app</span>
         </button>
         <button onClick={() => router.push('/tips')} className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]">
@@ -293,7 +361,7 @@ export default function SettingsPage() {
           onClick={handleLogout}
           className="w-full bg-white dark:bg-slate-800 text-red-600 rounded-2xl p-4 font-semibold border border-red-200 dark:border-red-800"
         >
-          Log out
+          {t('logOut')}
         </button>
 
         <button

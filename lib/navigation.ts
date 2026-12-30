@@ -61,14 +61,18 @@ export function parentRoute(pathname: string, search: string): string {
   }
 
   if (path.startsWith('/tips') || path.startsWith('/help')) return '/settings/';
-  if (path.startsWith('/journey')) return '/welcome/';
+  if (path.startsWith('/journey') || path.startsWith('/pria') || path.startsWith('/messages')) return '/welcome/';
+  if (path.startsWith('/dm')) return '/messages/';
+  if (path.startsWith('/support/thanks')) return '/support/';
 
   if (
     path.startsWith('/admin') ||
     path.startsWith('/profile') ||
     path.startsWith('/tracker') ||
     path.startsWith('/vault') ||
-    path.startsWith('/draws')
+    path.startsWith('/draws') ||
+    path.startsWith('/premium') ||
+    path.startsWith('/support')
   ) {
     return '/settings/';
   }

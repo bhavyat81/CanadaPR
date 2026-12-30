@@ -10,6 +10,8 @@ We don't provide legal or immigration advice. We just create groups so people ca
 
 Before releasing v1.2.0, run `supabase/schema_v120_canada_chat_v2.sql` in the Supabase SQL editor. The migration is additive and does not delete existing users, groups, or messages.
 
+Before releasing v1.3.0, run `supabase/schema_v125_premium_dms_support.sql`. It is additive and keeps the live 1.2.2 app working. Deploy the `revenuecat-webhook`, `sync-purchase`, `assign-gift`, and `pria-chat` edge functions, then set the RevenueCat and optional PRia AI secrets.
+
 ## Screenshots
 
 > _Add screenshots here after deploying the app_

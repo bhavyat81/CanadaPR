@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { isNativeCapacitor } from '@/lib/capacitor';
 import { logAppEvent, logFirstOpenOnce } from '@/lib/appEvents';
+import { configurePurchases } from '@/lib/purchases';
 
 function routeFromUrl(raw: string, router: ReturnType<typeof useRouter>) {
   try {
@@ -36,9 +37,14 @@ export default function AppBootstrap() {
   useEffect(() => {
     logFirstOpenOnce();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN') logAppEvent('login');
       if (event === 'PASSWORD_RECOVERY') router.push('/reset-password/');
+      if (session?.user?.id) configurePurchases(session.user.id).catch(() => undefined);
+    });
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user?.id) configurePurchases(data.session.user.id).catch(() => undefined);
     });
 
     let remove: (() => void) | undefined;

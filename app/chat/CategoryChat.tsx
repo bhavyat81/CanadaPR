@@ -24,6 +24,9 @@ import { parentRoute } from '@/lib/navigation';
 import { sectionForCategory } from '@/lib/streams';
 import { removeChatMedia } from '@/lib/chatMedia';
 import { loadHiddenGroups, saveHiddenGroups } from '@/lib/homeGroups';
+import { APP_CLIENT_VERSION } from '@/lib/appVersion';
+import { isDailyLimitError, loadPremiumStatus, loadPublicBadges, type PremiumStatus } from '@/lib/premium';
+import MessageLimitBanner from '@/components/MessageLimitBanner';
 
 const MESSAGES_LIMIT = 100;
 const SCROLL_HIGHLIGHT_COLOR = 'rgba(99,102,241,0.2)';
@@ -103,6 +106,9 @@ export default function CategoryChat({
   // Admin roles state
   const [currentUserRole, setCurrentUserRole] = useState<string>('member');
   const [senderRoles, setSenderRoles] = useState<Record<string, string>>({});
+  const [senderPremium, setSenderPremium] = useState<Record<string, boolean>>({});
+  const [senderSupporter, setSenderSupporter] = useState<Record<string, boolean>>({});
+  const [premiumStatus, setPremiumStatus] = useState<PremiumStatus | null>(null);
   const [senderAvatars, setSenderAvatars] = useState<Record<string, string | null>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const [hiddenOnHome, setHiddenOnHome] = useState(false);
@@ -246,6 +252,11 @@ export default function CategoryChat({
       });
   }, [user]);
 
+  useEffect(() => {
+    if (!user) return;
+    loadPremiumStatus().then(setPremiumStatus);
+  }, [user]);
+
   // Load blocked user IDs
   useEffect(() => {
     if (!user) return;
@@ -279,6 +290,23 @@ export default function CategoryChat({
       const fallback = await supabase.from('profiles').select('id, role').in('id', unloaded);
       data = fallback.data as typeof data;
     }
+
+    loadPublicBadges(unloaded).then((badges) => {
+      setSenderPremium((prev) => {
+        const next = { ...prev };
+        Object.entries(badges).forEach(([id, badge]) => {
+          next[id] = badge.is_premium;
+        });
+        return next;
+      });
+      setSenderSupporter((prev) => {
+        const next = { ...prev };
+        Object.entries(badges).forEach(([id, badge]) => {
+          next[id] = badge.is_supporter;
+        });
+        return next;
+      });
+    });
 
     if (data) {
       setSenderRoles((prev) => {
@@ -699,6 +727,7 @@ export default function CategoryChat({
       sender_id: user.id,
       sender_name: userProfile.display_name,
       content,
+      client_app_version: APP_CLIENT_VERSION,
     };
     if (imageUrl) {
       insertPayload.image_url = imageUrl;
@@ -713,7 +742,7 @@ export default function CategoryChat({
       .select()
       .single();
 
-    if (error && imageUrl) {
+    if (error && imageUrl && !isDailyLimitError(error)) {
       const fallback = { ...insertPayload };
       delete fallback.media_url;
       delete fallback.media_type;
@@ -722,12 +751,23 @@ export default function CategoryChat({
       data = retry.data;
     }
 
+    if (error && /client_app_version/i.test(error.message || '')) {
+      const fallback = { ...insertPayload };
+      delete fallback.client_app_version;
+      const retry = await supabase.from('messages').insert(fallback).select().single();
+      error = retry.error;
+      data = retry.data;
+    }
+
     if (error) {
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
       console.error('Failed to send message:', error);
-      setSendError('Failed to send message. Please check your connection and try again.');
+      setSendError(isDailyLimitError(error)
+        ? 'You have reached today’s 100-message limit. Premium is unlimited.'
+        : 'Failed to send message. Please check your connection and try again.');
     } else if (data) {
       setMessages((prev) => prev.map((m) => (m.id === optimisticId ? data : m)));
+      loadPremiumStatus().then(setPremiumStatus);
     }
   };
 
@@ -980,6 +1020,8 @@ export default function CategoryChat({
                         ? currentUserRole
                         : (senderRoles[msg.sender_id] ?? 'member')
                     }
+                    senderPremium={!!senderPremium[msg.sender_id]}
+                    senderSupporter={!!senderSupporter[msg.sender_id]}
                     senderAvatar={senderAvatars[msg.sender_id] ?? null}
                     content={msg.content}
                     imageUrl={msg.deleted_at ? undefined : (msg.media_url || msg.image_url)}
@@ -1009,6 +1051,7 @@ export default function CategoryChat({
 
       {/* Chat Input */}
       <div className="max-w-4xl mx-auto w-full">
+        <MessageLimitBanner status={premiumStatus} />
         {sendError && (
           <div className="px-4 py-2 bg-red-50 dark:bg-red-900/20 border-t border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm flex items-center justify-between">
             <span>{sendError}</span>

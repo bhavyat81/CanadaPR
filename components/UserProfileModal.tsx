@@ -5,6 +5,10 @@ import { supabase } from '@/lib/supabase';
 import { formatMonth } from '@/lib/months';
 import { getCategoryLabel } from '@/lib/categories';
 import StatusTimeline, { JourneyStep } from './StatusTimeline';
+import { useRouter } from 'next/navigation';
+import ReportModal from './ReportModal';
+import PremiumBadge from './PremiumBadge';
+import { loadPublicBadges } from '@/lib/premium';
 
 const BLOCK_SUCCESS_DISPLAY_DURATION = 1500;
 
@@ -31,6 +35,10 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
   const [blocking, setBlocking] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [blockError, setBlockError] = useState(false);
+  const [dmError, setDmError] = useState('');
+  const [reportOpen, setReportOpen] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
+  const router = useRouter();
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -48,7 +56,9 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
     setError(null);
     setProfile(null);
     setJourneySteps([]);
-    setBlocked(false);
+      setBlocked(false);
+      setDmError('');
+      setIsPremium(false);
 
     const load = async () => {
       const [profileResult, stepsResult] = await Promise.all([
@@ -75,6 +85,9 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
       if (!stepsResult.error && stepsResult.data) {
         setJourneySteps(stepsResult.data);
       }
+
+      const badges = await loadPublicBadges([userId]);
+      if (!cancelled) setIsPremium(!!badges[userId]?.is_premium);
 
       setLoading(false);
     };
@@ -145,6 +158,7 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
               <>
                 <h2 className="text-lg font-bold text-gray-800 dark:text-slate-100 truncate">
                   @{profile?.display_name ?? 'Unknown User'}&apos;s PR Journey
+                  {isPremium && <PremiumBadge compact />}
                 </h2>
                 {categoryLabel && (
                   <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">{categoryLabel}</p>
@@ -194,6 +208,30 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
                 ) : (
                   <>
                     <button
+                      onClick={async () => {
+                        setDmError('');
+                        const { data, error } = await supabase.rpc('start_dm_thread', { p_other_user_id: userId });
+                        if (error) {
+                          setDmError(/premium_required/i.test(error.message)
+                            ? 'Premium members can start a new direct message. You can still reply if someone messages you.'
+                            : error.message);
+                          return;
+                        }
+                        onClose();
+                        router.push(`/dm/?thread=${data}`);
+                      }}
+                      className="w-full py-2.5 mb-2 text-sm font-semibold text-white bg-red-600 rounded-xl"
+                    >
+                      Message
+                    </button>
+                    {dmError && <p className="mb-2 text-xs text-red-600 text-center">{dmError}</p>}
+                    <button
+                      onClick={() => setReportOpen(true)}
+                      className="w-full py-2.5 mb-2 text-sm font-semibold text-gray-700 border border-gray-200 rounded-xl"
+                    >
+                      Report user
+                    </button>
+                    <button
                       onClick={handleBlockUser}
                       disabled={blocking}
                       className="w-full py-2.5 text-sm font-semibold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-40"
@@ -212,6 +250,16 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
           </>
         )}
       </div>
+      {reportOpen && currentUserId && (
+        <ReportModal
+          reporterId={currentUserId}
+          reportedUserId={userId}
+          messageId=""
+          messageContent="Profile report"
+          groupMonth="profile"
+          onClose={() => setReportOpen(false)}
+        />
+      )}
     </div>
   );
 }

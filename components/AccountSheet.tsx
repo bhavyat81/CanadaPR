@@ -53,6 +53,10 @@ export default function AccountSheet({
     { label: 'Notifications', subtitle: 'Group activity and alerts', icon: Bell, href: '/updates', show: !!userId },
     { label: 'CRS calculator', subtitle: 'Estimate your Express Entry score', icon: Calculator, href: '/calculator', show: true },
     { label: 'Admin', subtitle: 'Monitoring and reports', icon: Shield, href: '/admin', show: isAdmin },
+    { label: 'Premium', subtitle: 'Subscription, restore, and manage', icon: Info, href: '/premium', show: !!userId },
+    { label: 'Direct messages', subtitle: '1:1 chats', icon: Bell, href: '/messages', show: !!userId },
+    { label: 'Ask PRia', subtitle: 'PR helper and app guide', icon: Info, href: '/pria', show: !!userId },
+    { label: 'Support Canada Chat', subtitle: 'Voluntary tip, unlocks nothing', icon: Info, href: '/support', show: !!userId },
     { label: 'How to use the app', subtitle: 'Welcome to your PR journey', icon: Info, href: '/help', show: true },
     { label: 'Disclaimer / About', subtitle: 'What Canada Chat is and is not', icon: Info, href: '/settings#about', show: true },
   ].filter((row) => row.show);

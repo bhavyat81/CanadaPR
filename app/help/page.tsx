@@ -90,6 +90,40 @@ const SECTIONS = [
       'Log out or delete your account from Settings.',
     ],
   },
+  {
+    title: 'Premium',
+    icon: Shield,
+    items: [
+      'Canada Chat Premium is an optional $4.99 USD monthly Apple subscription.',
+      'Premium members can start direct messages, send unlimited messages, and use optional PRia AI mode.',
+      'Restore purchases and manage the subscription from the Premium screen. Terms and Privacy are linked there.',
+    ],
+  },
+  {
+    title: 'Direct messages',
+    icon: MessageCircle,
+    items: [
+      'Premium members can start a 1:1 chat from a profile or by long-pressing a member.',
+      'Free members can reply in a conversation a Premium member started with them.',
+      'Block or report someone from their profile. A free member can tap Request premium in a DM.',
+    ],
+  },
+  {
+    title: 'PRia',
+    icon: HelpCircle,
+    items: [
+      'PRia answers common PR questions and explains app features. Official details stay on canada.ca.',
+      "PRia always shows: We don't provide legal advice, we just make groups so people can share their updates.",
+    ],
+  },
+  {
+    title: 'Languages and support',
+    icon: Users,
+    items: [
+      'Settings includes English, Hindi, Punjabi, and French.',
+      'Support Canada Chat is a voluntary Apple tip. It unlocks nothing and is not a charity donation.',
+    ],
+  },
 ];
 
 export default function HelpPage() {
