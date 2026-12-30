@@ -22,6 +22,17 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.bhavyat.canadapr</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>canadachat</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIBackgroundModes</key>
@@ -55,5 +66,7 @@
 	<string>Canada Chat needs camera access to take photos for your vault and chat messages.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Canada Chat needs access to your photo library to share images in chat and save documents to your vault.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Canada Chat needs permission to save chat photos to your library.</string>
 </dict>
 </plist>

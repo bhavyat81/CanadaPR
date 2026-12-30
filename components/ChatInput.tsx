@@ -1,19 +1,13 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from '@/lib/supabase';
+import { useState, useEffect, useRef } from 'react';
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { hapticLight, hapticError } from '@/lib/haptics';
-
-/** Matches the VaultPhoto shape stored by app/vault/page.tsx */
-interface VaultPhoto {
-  id: string;
-  dataUrl: string;
-  name: string;
-  createdAt: string;
-}
+import { compressChatImage, uploadChatImage } from '@/lib/chatMedia';
 
 interface ChatInputProps {
   onSendMessage: (content: string, imageUrl?: string) => Promise<void>;
+  groupKey?: string;
   disabled?: boolean;
   editingMessage?: { id: string; content: string } | null;
   onCancelEdit?: () => void;
@@ -23,183 +17,13 @@ interface ChatInputProps {
   onKeyboardOpen?: () => void;
 }
 
-// ─── Simple CSS crop modal ─────────────────────────────────────────────────
-interface CropModalProps {
-  src: string;
-  onSend: (blob: Blob) => void;
-  onCancel: () => void;
-}
-
-function CropModal({ src, onSend, onCancel }: CropModalProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-  const dragStart = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
-  const SIZE = 300;
-
-  const draw = useCallback(() => {
-    const canvas = canvasRef.current;
-    const img = imgRef.current;
-    if (!canvas || !img) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, SIZE, SIZE);
-    const w = img.naturalWidth * scale;
-    const h = img.naturalHeight * scale;
-    ctx.drawImage(img, offset.x, offset.y, w, h);
-  }, [scale, offset]);
-
-  useEffect(() => {
-    const img = new Image();
-    img.onload = () => {
-      imgRef.current = img;
-      const s = Math.max(SIZE / img.naturalWidth, SIZE / img.naturalHeight);
-      setScale(s);
-      setOffset({ x: (SIZE - img.naturalWidth * s) / 2, y: (SIZE - img.naturalHeight * s) / 2 });
-    };
-    img.src = src;
-  }, [src]);
-
-  useEffect(() => { draw(); }, [draw]);
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    setDragging(true);
-    dragStart.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
-  };
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!dragging || !dragStart.current) return;
-    setOffset({ x: dragStart.current.ox + e.clientX - dragStart.current.x, y: dragStart.current.oy + e.clientY - dragStart.current.y });
-  };
-  const handleMouseUp = () => setDragging(false);
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setDragging(true);
-    const t = e.touches[0];
-    dragStart.current = { x: t.clientX, y: t.clientY, ox: offset.x, oy: offset.y };
-  };
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!dragging || !dragStart.current) return;
-    const t = e.touches[0];
-    setOffset({ x: dragStart.current.ox + t.clientX - dragStart.current.x, y: dragStart.current.oy + t.clientY - dragStart.current.y });
-  };
-
-  const handleSend = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    canvas.toBlob((blob) => { if (blob) onSend(blob); }, 'image/jpeg', 0.85);
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black/80 flex flex-col items-center justify-center z-50 px-4">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl p-4 w-full max-w-sm shadow-xl">
-        <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-200 mb-3 text-center">Drag to reposition · Scroll to zoom</h3>
-        <div className="relative overflow-hidden rounded-xl mx-auto" style={{ width: SIZE, height: SIZE, cursor: dragging ? 'grabbing' : 'grab' }}>
-          <canvas
-            ref={canvasRef}
-            width={SIZE}
-            height={SIZE}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleMouseUp}
-            onWheel={(e) => setScale((s) => Math.max(0.2, Math.min(5, s - e.deltaY * 0.001)))}
-          />
-        </div>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="text-xs text-gray-400 dark:text-slate-500">Zoom</span>
-          <input type="range" min={0.2} max={5} step={0.05} value={scale}
-            onChange={(e) => setScale(Number(e.target.value))}
-            className="flex-1 accent-red-600" />
-        </div>
-        <div className="mt-4 flex gap-3">
-          <button onClick={onCancel} className="flex-1 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-200 py-2.5 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-slate-700">Cancel</button>
-          <button onClick={handleSend} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl font-semibold hover:bg-red-700">Send</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Vault picker modal ────────────────────────────────────────────────────
-interface VaultPickerModalProps {
-  userId: string;
-  onSelect: (dataUrl: string) => void;
-  onCancel: () => void;
-}
-
-function VaultPickerModal({ userId, onSelect, onCancel }: VaultPickerModalProps) {
-  const [photos, setPhotos] = useState<VaultPhoto[]>([]);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(`vault_photos_${userId}`);
-      setPhotos(raw ? (JSON.parse(raw) as VaultPhoto[]) : []);
-    } catch {
-      setPhotos([]);
-    }
-  }, [userId]);
-
-  return (
-    <div className="fixed inset-0 bg-black/60 flex flex-col items-center justify-end z-50" onClick={onCancel}>
-      <div
-        className="bg-white dark:bg-slate-800 rounded-t-2xl w-full max-w-lg shadow-xl p-4 pb-8"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-semibold text-gray-800 dark:text-slate-100">🔒 Upload from Vault</h3>
-          <button
-            onClick={onCancel}
-            className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 text-xl leading-none"
-            aria-label="Close"
-          >
-            ✕
-          </button>
-        </div>
-
-        {photos.length === 0 ? (
-          <div className="text-center py-10 text-gray-400 dark:text-slate-500">
-            <div className="text-4xl mb-2">🔒</div>
-            <p className="text-sm">No vault photos found.</p>
-            <p className="text-xs mt-1">Save photos in your Vault to share them here.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-2 max-h-72 overflow-y-auto">
-            {photos.map((photo) => (
-              <button
-                key={photo.id}
-                onClick={() => onSelect(photo.dataUrl)}
-                className="relative aspect-square rounded-xl overflow-hidden bg-gray-200 dark:bg-slate-700 hover:ring-2 hover:ring-red-500 transition-all"
-                aria-label={photo.name}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photo.dataUrl}
-                  alt={photo.name}
-                  className="w-full h-full object-cover"
-                />
-                <span className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-[10px] px-1 py-0.5 truncate">
-                  {photo.name}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export default function ChatInput({ onSendMessage, disabled, editingMessage, onCancelEdit, replyingTo, onCancelReply, userId }: ChatInputProps) {
+export default function ChatInput({ onSendMessage, disabled, editingMessage, onCancelEdit, replyingTo, onCancelReply, userId, groupKey }: ChatInputProps) {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
-  const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [showPopup, setShowPopup] = useState(false);
-  const [showVaultPicker, setShowVaultPicker] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
+  const [caption, setCaption] = useState('');
+  const [photoError, setPhotoError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -248,52 +72,56 @@ export default function ChatInput({ onSendMessage, disabled, editingMessage, onC
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setCropSrc(url);
-    e.target.value = '';
-  };
-
-  const handleCropSend = async (blob: Blob) => {
-    setCropSrc(null);
-    setSending(true);
+  const openPhoto = async (source: 'camera' | 'photos') => {
+    setShowPopup(false);
+    setPhotoError('');
     try {
-      const filename = `chat-${Date.now()}.jpg`;
-      const { data, error } = await supabase.storage
-        .from('chat-images')
-        .upload(filename, blob, { contentType: 'image/jpeg', upsert: false });
-      if (error || !data) {
-        console.error('Image upload failed', error);
-        return;
+      const photo = await Camera.getPhoto({
+        quality: 80,
+        width: 1600,
+        resultType: CameraResultType.Uri,
+        source: source === 'camera' ? CameraSource.Camera : CameraSource.Photos,
+        correctOrientation: true,
+      });
+      if (!photo.webPath) return;
+      setPendingPhoto(photo.webPath);
+      setCaption('');
+    } catch (err) {
+      const messageText = err instanceof Error ? err.message : '';
+      if (!/cancel/i.test(messageText)) {
+        fileRef.current?.click();
       }
-      const { data: urlData } = supabase.storage.from('chat-images').getPublicUrl(data.path);
-      await onSendMessage('', urlData.publicUrl);
-    } finally {
-      setSending(false);
     }
   };
 
-  const handleVaultSelect = async (dataUrl: string) => {
-    setShowVaultPicker(false);
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setPhotoError('Please choose a photo under 10 MB.');
+      e.target.value = '';
+      return;
+    }
+    setPendingPhoto(URL.createObjectURL(file));
+    setCaption('');
+    e.target.value = '';
+  };
+
+  const sendPendingPhoto = async () => {
+    if (!pendingPhoto || !userId || !groupKey) return;
     setSending(true);
+    setPhotoError('');
     try {
-      // Convert the base64 dataUrl from vault storage to a Blob and upload it
-      // to Supabase chat-images storage, then send it as an image message.
-      const res = await fetch(dataUrl);
-      const blob = await res.blob();
-      const ext = blob.type.split('/')[1] || 'jpg';
-      const filename = `vault-${Date.now()}.${ext}`;
-      const { data, error } = await supabase.storage
-        .from('chat-images')
-        .upload(filename, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
-      if (error || !data) {
-        console.error('Vault image upload failed', error);
-        return;
-      }
-      const { data: urlData } = supabase.storage.from('chat-images').getPublicUrl(data.path);
-      await onSendMessage('', urlData.publicUrl);
+      const response = await fetch(pendingPhoto);
+      const original = await response.blob();
+      if (original.size > 10 * 1024 * 1024) throw new Error('Please choose a photo under 10 MB.');
+      const compressed = await compressChatImage(original);
+      const path = await uploadChatImage(groupKey, userId, compressed);
+      await onSendMessage(caption.trim(), path);
+      setPendingPhoto(null);
+      setCaption('');
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : 'Could not send this photo.');
     } finally {
       setSending(false);
     }
@@ -303,16 +131,26 @@ export default function ChatInput({ onSendMessage, disabled, editingMessage, onC
 
   return (
     <div>
-      {cropSrc && (
-        <CropModal src={cropSrc} onSend={handleCropSend} onCancel={() => { setCropSrc(null); }} />
-      )}
-
-      {showVaultPicker && userId && (
-        <VaultPickerModal
-          userId={userId}
-          onSelect={handleVaultSelect}
-          onCancel={() => setShowVaultPicker(false)}
-        />
+      {pendingPhoto && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-end justify-center">
+          <div className="bg-white rounded-t-2xl w-full max-w-lg p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={pendingPhoto} alt="Selected" className="w-full max-h-[50vh] object-contain rounded-xl bg-black" />
+            <input
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder="Add a caption"
+              className="mt-3 w-full min-h-[48px] rounded-full border border-gray-200 px-4"
+            />
+            {photoError && <p className="text-sm text-red-600 mt-2">{photoError}</p>}
+            <div className="mt-3 flex gap-3">
+              <button onClick={() => setPendingPhoto(null)} className="flex-1 min-h-[48px] rounded-full bg-gray-100 font-semibold">Cancel</button>
+              <button onClick={sendPendingPhoto} disabled={sending} className="flex-1 min-h-[48px] rounded-full bg-red-600 text-white font-semibold disabled:opacity-50">
+                {sending ? 'Sending…' : 'Send'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {replyingTo && (
@@ -375,21 +213,18 @@ export default function ChatInput({ onSendMessage, disabled, editingMessage, onC
               <div className="absolute bottom-full left-0 mb-2 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-gray-200 dark:border-slate-600 overflow-hidden min-w-[180px] z-10">
                 <button
                   type="button"
-                  onClick={() => { setShowPopup(false); fileRef.current?.click(); }}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
+                  onClick={() => openPhoto('camera')}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-slate-200"
                 >
-                  <span className="text-base">📷</span>
-                  <span>Upload from Gallery</span>
+                  <span>Camera</span>
                 </button>
                 <div className="h-px bg-gray-100 dark:bg-slate-700" />
                 <button
                   type="button"
-                  onClick={() => { setShowPopup(false); setShowVaultPicker(true); }}
-                  disabled={!userId}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-40"
+                  onClick={() => openPhoto('photos')}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-slate-200"
                 >
-                  <span className="text-base">🔒</span>
-                  <span>Upload from Vault</span>
+                  <span>Photo library</span>
                 </button>
               </div>
             )}

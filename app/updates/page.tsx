@@ -51,9 +51,9 @@ export default function UpdatesPage() {
   if (authLoading || loading) return <PageLoader label="Loading updates…" />;
 
   return (
-    <div className="min-h-screen bg-[#F2F2F7] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="max-w-md mx-auto">
-        <h1 className="text-[34px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100 mb-4">Updates</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100 mb-4">Updates</h1>
         {notes.length === 0 ? (
           <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm">
             <p className="text-[15px] text-gray-500 dark:text-slate-400">No updates yet. Turn on notifications in Settings to collect group activity here.</p>

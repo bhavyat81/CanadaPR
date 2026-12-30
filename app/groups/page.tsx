@@ -4,8 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
-import CategoryCard from '@/components/CategoryCard';
-import { ACTIVE_PR_CATEGORIES, ARCHIVED_PR_CATEGORIES } from '@/lib/categories';
+import StreamBrowser from '@/components/StreamBrowser';
 
 interface CategoryCounts {
   [category: string]: number;
@@ -22,7 +21,6 @@ export default function GroupsPage() {
   const [savingDate, setSavingDate] = useState(false);
   const [saveDateError, setSaveDateError] = useState('');
 
-  // Redirect if not logged in
   useEffect(() => {
     if (!authLoading && !authError && !user) {
       router.push('/login');
@@ -35,7 +33,6 @@ export default function GroupsPage() {
     const loadData = async () => {
       setLoadingData(true);
 
-      // Load user profile to get their category
       const { data: profile } = await supabase
         .from('profiles')
         .select('pr_category')
@@ -44,7 +41,6 @@ export default function GroupsPage() {
 
       setUserCategory(profile?.pr_category ?? null);
 
-      // Check if user has filed PR application date
       const { data: journeyStep } = await supabase
         .from('journey_steps')
         .select('step_date')
@@ -54,7 +50,6 @@ export default function GroupsPage() {
 
       setHasPrApplicationDate(!!(journeyStep?.step_date));
 
-      // Load member counts per category
       const { data: profiles } = await supabase
         .from('profiles')
         .select('pr_category');
@@ -92,13 +87,13 @@ export default function GroupsPage() {
 
   if (authError) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 flex items-center justify-center px-4">
         <div className="text-center max-w-sm">
           <p className="text-red-600 dark:text-red-400 font-semibold mb-2">Connection Error</p>
           <p className="text-gray-500 dark:text-slate-400 text-sm mb-4">{authError}</p>
           <button
             onClick={() => window.location.reload()}
-            className="bg-red-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-red-700 transition-colors"
+            className="bg-red-600 text-white px-6 py-2 rounded-full font-semibold"
           >
             Retry
           </button>
@@ -109,7 +104,7 @@ export default function GroupsPage() {
 
   if (authLoading || loadingData) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <div className="h-9 w-9 rounded-full border-2 border-red-200 border-t-red-600 animate-spin" />
           <div className="text-gray-500 dark:text-slate-400">Loading groups...</div>
@@ -120,9 +115,8 @@ export default function GroupsPage() {
 
   if (!hasPrApplicationDate) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center px-4">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg p-8 w-full max-w-md text-center">
-          <p className="text-4xl mb-4">📋</p>
+      <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 flex items-center justify-center px-4">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-black/[0.04] p-6 w-full max-w-md text-center">
           <h2 className="text-xl font-bold text-gray-800 dark:text-slate-100 mb-3">One quick step before joining</h2>
           <p className="text-gray-600 dark:text-slate-400 mb-6">
             Before joining a group, please tell us when you submitted your PR application. This helps us show accurate PR journey data for all members.
@@ -135,7 +129,7 @@ export default function GroupsPage() {
             value={selectedDate}
             max={new Date().toISOString().split('T')[0]}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="w-full border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-2 mb-4 bg-white dark:bg-slate-700 text-gray-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500"
+            className="w-full border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-2 mb-4 bg-white dark:bg-slate-700 text-gray-800 dark:text-slate-100"
           />
           {saveDateError && (
             <p className="text-red-600 dark:text-red-400 text-sm mb-3">{saveDateError}</p>
@@ -143,7 +137,7 @@ export default function GroupsPage() {
           <button
             onClick={handleSavePrDate}
             disabled={!selectedDate || savingDate}
-            className="w-full bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full bg-red-600 text-white py-3 rounded-full font-semibold disabled:opacity-50"
           >
             {savingDate ? 'Saving...' : 'Continue'}
           </button>
@@ -153,51 +147,21 @@ export default function GroupsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 py-10 px-4 page-fade-in">
-      <div className="max-w-6xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-slate-100">PR Applicant Groups</h1>
-          <p className="text-gray-600 dark:text-slate-400 mt-2">
-            Select your PR category to find your group
-          </p>
-          {!userCategory && (
-            <div className="mt-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 text-yellow-800 dark:text-yellow-300 px-4 py-3 rounded-lg">
-              <span>Set up your </span>
-              <a href="/profile" className="font-medium underline">profile</a>
-              <span> to highlight your category!</span>
-            </div>
-          )}
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
+      <div className="max-w-md mx-auto space-y-4">
+        <div>
+          <h1 className="text-[28px] font-bold tracking-tight text-gray-900 dark:text-slate-100">Groups</h1>
+          <p className="text-[14px] text-gray-500 mt-1">Choose a path, then your stream and application month.</p>
         </div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {ACTIVE_PR_CATEGORIES.map((category) => (
-            <CategoryCard
-              key={category.value}
-              category={category}
-              memberCount={categoryCounts[category.value] || 0}
-              isUserCategory={userCategory === category.value}
-            />
-          ))}
-        </div>
-
-        {userCategory && ARCHIVED_PR_CATEGORIES.some((category) => category.value === userCategory) && (
-          <div className="mt-10">
-            <h2 className="text-lg font-semibold text-gray-800 dark:text-slate-100 mb-3">Your previous stream</h2>
-            <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">
-              This stream is closed or paused for new applicants. Your existing group and messages are unchanged.
-            </p>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {ARCHIVED_PR_CATEGORIES.filter((category) => category.value === userCategory).map((category) => (
-                <CategoryCard
-                  key={category.value}
-                  category={category}
-                  memberCount={categoryCounts[category.value] || 0}
-                  isUserCategory
-                />
-              ))}
-            </div>
-          </div>
-        )}
+        <StreamBrowser
+          memberCounts={categoryCounts}
+          userCategory={userCategory}
+          onSelectStream={(choice) => {
+            const params = new URLSearchParams({ cat: choice.category });
+            if (choice.province) params.set('province', choice.province);
+            router.push(`/groups/category?${params.toString()}`);
+          }}
+        />
       </div>
     </div>
   );

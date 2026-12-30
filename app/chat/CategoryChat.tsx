@@ -7,21 +7,22 @@ import { useAuth } from '@/components/AuthProvider';
 import ChatMessage from '@/components/ChatMessage';
 import ChatInput from '@/components/ChatInput';
 import UserProfileModal from '@/components/UserProfileModal';
-import MembersPanel from '@/components/MembersPanel';
 import TermsAcceptanceModal from '@/components/TermsAcceptanceModal';
 import MessageActionSheet from '@/components/MessageActionSheet';
 import AdminActionSheet from '@/components/AdminActionSheet';
 import ReportModal from '@/components/ReportModal';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { formatMonth } from '@/lib/months';
-import { getCategoryShortLabel, buildGroupKey } from '@/lib/categories';
+import { getCategoryShortLabel, getCategoryLabel, buildGroupKey } from '@/lib/categories';
+import { chatDayKey, formatChatDayLabel } from '@/lib/chatDates';
+import GroupAvatar from '@/components/GroupAvatar';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { hapticMedium, hapticHeavy, hapticSuccess, hapticLight } from '@/lib/haptics';
 import { isMuted, toggleMute } from '@/lib/muteUtils';
 import { isAllowlistedAdminEmail } from '@/lib/admin';
+import { removeChatMedia } from '@/lib/chatMedia';
 
 const MESSAGES_LIMIT = 100;
-const EDIT_DELETE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
 const SCROLL_HIGHLIGHT_COLOR = 'rgba(99,102,241,0.2)';
 const SCROLL_HIGHLIGHT_DURATION_MS = 1200;
 
@@ -32,6 +33,9 @@ interface Message {
   sender_name: string;
   content: string;
   image_url?: string;
+  media_url?: string | null;
+  media_type?: string | null;
+  deleted_at?: string | null;
   created_at: string;
   // reply_to references messages.id — requires DB migration:
   // ALTER TABLE messages ADD COLUMN reply_to uuid REFERENCES messages(id);
@@ -41,9 +45,11 @@ interface Message {
 interface Member {
   id: string;
   display_name: string;
+  avatar_emoji?: string;
+  role?: string;
 }
 
-type ProfileData = { id: string; display_name: string };
+type ProfileData = { id: string; display_name: string; avatar?: string | null; role?: string | null };
 
 export default function CategoryChat({
   category,
@@ -94,6 +100,12 @@ export default function CategoryChat({
   // Admin roles state
   const [currentUserRole, setCurrentUserRole] = useState<string>('member');
   const [senderRoles, setSenderRoles] = useState<Record<string, string>>({});
+  const [senderAvatars, setSenderAvatars] = useState<Record<string, string | null>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showGroupInfo, setShowGroupInfo] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [adminActionTarget, setAdminActionTarget] = useState<{
     userId: string;
     userName: string;
@@ -160,6 +172,11 @@ export default function CategoryChat({
     hapticLight();
     const nowMuted = toggleMute(user.id, groupKey);
     setMuted(nowMuted);
+    if (nowMuted) {
+      supabase.from('group_mutes').upsert({ user_id: user.id, group_key: groupKey });
+    } else {
+      supabase.from('group_mutes').delete().eq('user_id', user.id).eq('group_key', groupKey);
+    }
   };
 
   const scrollToMessage = useCallback((targetId: string) => {
@@ -247,16 +264,30 @@ export default function CategoryChat({
     if (unloaded.length === 0) return;
     unloaded.forEach((id) => loadedSenderIdsRef.current.add(id));
 
-    const { data } = await supabase
+    const profileResult = await supabase
       .from('profiles')
-      .select('id, role')
+      .select('id, role, avatar')
       .in('id', unloaded);
+    let data = profileResult.data;
+    const error = profileResult.error;
+
+    if (error) {
+      const fallback = await supabase.from('profiles').select('id, role').in('id', unloaded);
+      data = fallback.data as typeof data;
+    }
 
     if (data) {
       setSenderRoles((prev) => {
         const next = { ...prev };
-        (data as Array<{ id: string; role: string | null }>).forEach((p) => {
+        (data as Array<{ id: string; role: string | null; avatar?: string | null }>).forEach((p) => {
           next[p.id] = p.role ?? 'member';
+        });
+        return next;
+      });
+      setSenderAvatars((prev) => {
+        const next = { ...prev };
+        (data as Array<{ id: string; avatar?: string | null }>).forEach((p) => {
+          next[p.id] = p.avatar ?? null;
         });
         return next;
       });
@@ -280,10 +311,20 @@ export default function CategoryChat({
 
       setIsMember(!!membership);
 
-      const { data: groupMemberRows } = await supabase
+      const memberResult = await supabase
         .from('group_members')
-        .select('profiles(id, display_name)')
+        .select('profiles(id, display_name, avatar, role)')
         .eq('group_key', groupKey);
+      let groupMemberRows = memberResult.data;
+      const memberError = memberResult.error;
+
+      if (memberError) {
+        const fallback = await supabase
+          .from('group_members')
+          .select('profiles(id, display_name)')
+          .eq('group_key', groupKey);
+        groupMemberRows = fallback.data as typeof groupMemberRows;
+      }
 
       if (groupMemberRows) {
         const memberList: Member[] = (groupMemberRows as GroupMemberRow[])
@@ -293,7 +334,7 @@ export default function CategoryChat({
             return Array.isArray(p) ? p : [p];
           })
           .filter((p): p is ProfileData => !!p && !!p.display_name)
-          .map((p) => ({ id: p.id, display_name: p.display_name }));
+          .map((p) => ({ id: p.id, display_name: p.display_name, avatar_emoji: p.avatar ?? undefined, role: p.role ?? 'member' }));
         setMembers(memberList);
       }
     };
@@ -313,9 +354,23 @@ export default function CategoryChat({
         .order('created_at', { ascending: true })
         .limit(MESSAGES_LIMIT);
 
-      const msgs: Message[] = data || [];
+      let msgs: Message[] = data || [];
+      if (user) {
+        const hidden = await supabase.from('hidden_messages').select('message_id').eq('user_id', user.id);
+        if (!hidden.error && hidden.data) {
+          const hiddenIds = new Set(hidden.data.map((row: { message_id: string }) => row.message_id));
+          msgs = msgs.filter((msg) => !hiddenIds.has(msg.id));
+        }
+      }
       setMessages(msgs);
       setLoadingMessages(false);
+      if (user) {
+        supabase.from('group_reads').upsert({
+          user_id: user.id,
+          group_key: groupKey,
+          last_read_at: new Date().toISOString(),
+        });
+      }
       scrollToBottom();
 
       // Load roles for all unique senders (fire-and-forget so messages render immediately)
@@ -376,7 +431,7 @@ export default function CategoryChat({
         (payload) => {
           const updatedMsg = payload.new as Message;
           setMessages((prev) =>
-            prev.map((m) => (m.id === updatedMsg.id ? { ...m, content: updatedMsg.content } : m))
+            prev.map((m) => (m.id === updatedMsg.id ? { ...m, ...updatedMsg } : m))
           );
         }
       )
@@ -486,21 +541,21 @@ export default function CategoryChat({
     });
   };
 
-  // Admin: delete a specific message
-  const handleAdminDeleteMessage = (messageId: string) => {
+  const handleDeleteForMe = (messageId: string) => {
+    if (!user) return;
     setActionSheet(null);
     setConfirmDialog({
-      title: 'Delete Message',
-      message: 'Are you sure you want to delete this message as admin? This cannot be undone.',
-      confirmLabel: 'Delete',
+      title: 'Delete for me',
+      message: 'This message will be hidden only for you.',
+      confirmLabel: 'Delete for me',
       onConfirm: async () => {
         setConfirmDialog(null);
-        hapticHeavy();
-        const { error } = await supabase.rpc('admin_delete_message', {
-          message_id_param: messageId,
+        const { error } = await supabase.from('hidden_messages').upsert({
+          user_id: user.id,
+          message_id: messageId,
         });
         if (error) {
-          console.error('Failed to delete message:', error);
+          console.error('Failed to hide message:', error);
           return;
         }
         setMessages((prev) => prev.filter((m) => m.id !== messageId));
@@ -508,27 +563,27 @@ export default function CategoryChat({
     });
   };
 
-  // Member: delete their own message (only within 24 hours)
-  const handleDeleteOwnMessage = (messageId: string) => {
-    if (!user) return;
+  const handleDeleteForEveryone = (messageId: string) => {
     setActionSheet(null);
     setConfirmDialog({
-      title: 'Delete Message',
-      message: 'Are you sure you want to delete this message? This cannot be undone.',
-      confirmLabel: 'Delete',
+      title: 'Delete for everyone',
+      message: 'This message will show as deleted for everyone, and any photo will be removed.',
+      confirmLabel: 'Delete for everyone',
       onConfirm: async () => {
         setConfirmDialog(null);
         hapticHeavy();
-        const { error } = await supabase
-          .from('messages')
-          .delete()
-          .eq('id', messageId)
-          .eq('sender_id', user.id);
+        const { data, error } = await supabase.rpc('soft_delete_message', { p_message_id: messageId });
         if (error) {
-          console.error('Failed to delete own message:', error);
+          console.error('Failed to delete message:', error);
+          setSendError('Could not delete this message yet. Run the chat media database update first.');
           return;
         }
-        setMessages((prev) => prev.filter((m) => m.id !== messageId));
+        await removeChatMedia(typeof data === 'string' ? data : null);
+        setMessages((prev) => prev.map((m) => (
+          m.id === messageId
+            ? { ...m, content: '', image_url: undefined, media_url: null, deleted_at: new Date().toISOString() }
+            : m
+        )));
       },
     });
   };
@@ -622,6 +677,7 @@ export default function CategoryChat({
       sender_name: userProfile.display_name,
       content,
       image_url: imageUrl,
+      media_url: imageUrl,
       created_at: new Date().toISOString(),
       reply_to: currentReplyingTo?.messageId ?? null,
     };
@@ -635,14 +691,27 @@ export default function CategoryChat({
       sender_name: userProfile.display_name,
       content,
     };
-    if (imageUrl) insertPayload.image_url = imageUrl;
+    if (imageUrl) {
+      insertPayload.image_url = imageUrl;
+      insertPayload.media_url = imageUrl;
+      insertPayload.media_type = 'image/jpeg';
+    }
     if (currentReplyingTo?.messageId) insertPayload.reply_to = currentReplyingTo.messageId;
 
-    const { error, data } = await supabase
+    let { error, data } = await supabase
       .from('messages')
       .insert(insertPayload)
       .select()
       .single();
+
+    if (error && imageUrl) {
+      const fallback = { ...insertPayload };
+      delete fallback.media_url;
+      delete fallback.media_type;
+      const retry = await supabase.from('messages').insert(fallback).select().single();
+      error = retry.error;
+      data = retry.data;
+    }
 
     if (error) {
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
@@ -672,7 +741,9 @@ export default function CategoryChat({
   }
 
   const visibleMessages = messages.filter((m) => !blockedIds.has(m.sender_id));
-  const filteredMessages = visibleMessages;
+  const filteredMessages = searchQuery.trim()
+    ? visibleMessages.filter((m) => (m.content || '').toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    : visibleMessages;
   const isAdmin = currentUserRole === 'admin' || currentUserRole === 'creator_admin';
 
   return (
@@ -686,52 +757,99 @@ export default function CategoryChat({
         bottom: `${keyboardHeight}px`,
       }}
     >
-      {/* Chat Header — single clean line: ← | Group Name | 👥N | 🚪 */}
-      <div className="bg-white dark:bg-slate-800 border-b dark:border-slate-700 px-4 py-2 shadow-sm">
+      <div className="bg-white dark:bg-slate-800 border-b border-black/[0.04] px-3 py-2">
         <div className="max-w-4xl mx-auto flex items-center gap-2">
-          {/* Back arrow */}
           <button
             onClick={() => router.push(`/groups/category?cat=${encodeURIComponent(decodedCategory)}`)}
-            className="text-red-600 dark:text-red-400 hover:text-red-700 text-xl font-bold leading-none flex-shrink-0 px-1"
+            className="min-h-[44px] min-w-[44px] text-red-600 text-xl font-bold"
             aria-label="Back"
+            title="Back"
           >
             ←
           </button>
-
-          {/* Group name — centered, fills remaining space */}
-          <h1 className="flex-1 text-center text-sm sm:text-base font-bold text-gray-800 dark:text-slate-100 truncate px-1">
-            {displayMonth} {categoryShort}
-            {muted && <span className="ml-1 text-xs font-normal text-gray-400 dark:text-slate-500">🔇</span>}
-          </h1>
-
-          {/* Members count — tappable, opens dropdown */}
-          <MembersPanel members={members} />
-
-          {/* Mute/unmute toggle */}
-          {isMember && (
+          <GroupAvatar category={decodedCategory} size={36} />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-sm sm:text-base font-bold text-gray-800 dark:text-slate-100 truncate">
+              {getCategoryLabel(decodedCategory)}
+            </h1>
+            <p className="text-xs text-gray-500 truncate">{displayMonth}{muted ? ' · Muted' : ''}</p>
+          </div>
+          <div className="relative">
             <button
-              onClick={handleToggleMute}
-              title={muted ? 'Unmute group' : 'Mute group'}
-              className="text-gray-400 hover:text-yellow-500 transition-colors text-xl px-1 flex-shrink-0"
-              aria-label={muted ? 'Unmute group' : 'Mute group'}
+              onClick={() => setMenuOpen((v) => !v)}
+              className="min-h-[44px] min-w-[44px] text-2xl text-gray-700 dark:text-slate-200"
+              aria-label="Group menu"
+              title="Group menu"
             >
-              {muted ? '🔔' : '🔇'}
+              ⋮
             </button>
-          )}
-
-          {/* Leave group */}
-          {isMember && (
-            <button
-              onClick={() => setShowLeaveConfirm(true)}
-              title="Leave group"
-              className="text-gray-400 hover:text-red-500 transition-colors text-xl px-1 flex-shrink-0"
-              aria-label="Leave group"
-            >
-              🚪
-            </button>
-          )}
+            {menuOpen && (
+              <div className="absolute right-0 top-full mt-1 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-gray-200 dark:border-slate-700 z-40 overflow-hidden">
+                <button onClick={() => { setShowGroupInfo(true); setMenuOpen(false); }} className="w-full text-left px-4 min-h-[44px] text-sm">Group info</button>
+                <button onClick={() => { setShowMembers(true); setMenuOpen(false); }} className="w-full text-left px-4 min-h-[44px] text-sm">Members</button>
+                {isMember && (
+                  <button onClick={() => { handleToggleMute(); setMenuOpen(false); }} className="w-full text-left px-4 min-h-[44px] text-sm">
+                    {muted ? 'Unmute notifications' : 'Mute notifications'}
+                  </button>
+                )}
+                <button onClick={() => { setSearchOpen(true); setMenuOpen(false); }} className="w-full text-left px-4 min-h-[44px] text-sm">Search</button>
+                {isMember && (
+                  <button onClick={() => { setShowLeaveConfirm(true); setMenuOpen(false); }} className="w-full text-left px-4 min-h-[44px] text-sm text-red-600 font-semibold">
+                    Leave group
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
+        {searchOpen && (
+          <div className="max-w-4xl mx-auto mt-2 flex gap-2">
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search messages"
+              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+              aria-label="Search messages"
+            />
+            <button onClick={() => { setSearchOpen(false); setSearchQuery(''); }} className="min-h-[44px] px-3 text-sm text-red-600">Close</button>
+          </div>
+        )}
       </div>
+
+      {showGroupInfo && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 w-full max-w-sm">
+            <div className="flex items-center gap-3 mb-3">
+              <GroupAvatar category={decodedCategory} size={48} />
+              <div>
+                <h2 className="font-bold">{getCategoryLabel(decodedCategory)}</h2>
+                <p className="text-sm text-gray-500">{displayMonth}</p>
+              </div>
+            </div>
+            <p className="text-sm text-gray-600 mb-4">{members.length} members</p>
+            <button onClick={() => setShowGroupInfo(false)} className="w-full min-h-[44px] bg-red-600 text-white rounded-xl font-semibold">Close</button>
+          </div>
+        </div>
+      )}
+
+      {showMembers && (
+        <div className="fixed inset-0 bg-black/40 flex items-end justify-center z-50">
+          <div className="bg-white dark:bg-slate-800 rounded-t-2xl w-full max-w-lg max-h-[70vh] overflow-y-auto p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-bold">Members</h2>
+              <button onClick={() => setShowMembers(false)} className="min-h-[44px] px-2" aria-label="Close members">Close</button>
+            </div>
+            {members.map((member) => (
+              <button key={member.id} onClick={() => { setSelectedUserId(member.id); setShowMembers(false); }} className="w-full flex items-center gap-3 min-h-[52px] text-left">
+                <span className="text-sm font-medium">{member.display_name}</span>
+                {(member.role === 'admin' || member.role === 'creator_admin') && (
+                  <span className="text-[10px] bg-red-600 text-white rounded-full px-1.5 py-0.5">Admin</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Leave Group Confirmation Modal */}
       {showLeaveConfirm && (
@@ -761,7 +879,7 @@ export default function CategoryChat({
 
       {/* Messages Area */}
       <div
-        className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 bg-gray-50 dark:bg-slate-900"
+        className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 chat-wallpaper dark:bg-slate-900"
         style={{ touchAction: 'pan-y' }}
       >
         <div className="max-w-4xl mx-auto">
@@ -778,16 +896,25 @@ export default function CategoryChat({
               </p>
             </div>
           ) : (
-            filteredMessages.map((msg) => {
+            filteredMessages.map((msg, index) => {
               // Resolve the replied-to message for display
               const replyToMsg = msg.reply_to
                 ? (messages.find((m) => m.id === msg.reply_to) ?? replyMessages[msg.reply_to] ?? null)
                 : null;
+              const prev = filteredMessages[index - 1];
+              const showDay = !prev || chatDayKey(prev.created_at) !== chatDayKey(msg.created_at);
               return (
                 <div
                   key={msg.id}
                   ref={(el) => { messageRefsMap.current[msg.id] = el; }}
                 >
+                  {showDay && (
+                    <div className="flex justify-center my-3">
+                      <span className="px-3 py-1 rounded-full bg-white/90 text-[12px] font-medium text-gray-600 shadow-sm">
+                        {formatChatDayLabel(msg.created_at)}
+                      </span>
+                    </div>
+                  )}
                   <ChatMessage
                     messageId={msg.id}
                     senderId={msg.sender_id}
@@ -797,8 +924,10 @@ export default function CategoryChat({
                         ? currentUserRole
                         : (senderRoles[msg.sender_id] ?? 'member')
                     }
+                    senderAvatar={senderAvatars[msg.sender_id] ?? null}
                     content={msg.content}
-                    imageUrl={msg.image_url}
+                    imageUrl={msg.deleted_at ? undefined : (msg.media_url || msg.image_url)}
+                    deleted={!!msg.deleted_at}
                     createdAt={msg.created_at}
                     isOwnMessage={msg.sender_id === user?.id}
                     replyToMessage={replyToMsg ? { messageId: replyToMsg.id, senderName: replyToMsg.sender_name, content: replyToMsg.content } : null}
@@ -864,6 +993,7 @@ export default function CategoryChat({
             replyingTo={replyingTo}
             onCancelReply={() => setReplyingTo(null)}
             userId={user?.id}
+            groupKey={groupKey}
             onKeyboardOpen={scrollToBottom}
           />
         ) : (
@@ -889,22 +1019,30 @@ export default function CategoryChat({
       {actionSheet && (
         <MessageActionSheet
           isOwnMessage={actionSheet.senderId === user?.id}
-          isAdmin={isAdmin}
-          canEditOrDelete={
-            actionSheet.senderId === user?.id &&
-            Date.now() - new Date(actionSheet.createdAt).getTime() < EDIT_DELETE_WINDOW_MS
+          canDeleteForEveryone={
+            isAdmin ||
+            (actionSheet.senderId === user?.id &&
+              Date.now() - new Date(actionSheet.createdAt).getTime() < 48 * 60 * 60 * 1000)
           }
+          onReply={() => {
+            setReplyingTo({ messageId: actionSheet.messageId, senderName: messages.find((m) => m.id === actionSheet.messageId)?.sender_name ?? '', content: actionSheet.content });
+            setActionSheet(null);
+          }}
+          onCopy={async () => {
+            try {
+              await navigator.clipboard.writeText(actionSheet.content || '');
+            } catch {
+              // Clipboard can be unavailable in some WebViews.
+            }
+            setActionSheet(null);
+          }}
+          onDeleteForMe={() => handleDeleteForMe(actionSheet.messageId)}
+          onDeleteForEveryone={() => handleDeleteForEveryone(actionSheet.messageId)}
           onReport={() => {
             setReportTarget(actionSheet);
             setActionSheet(null);
           }}
           onBlock={handleBlockUserFromActionSheet}
-          onDeleteMessage={() => handleAdminDeleteMessage(actionSheet.messageId)}
-          onEditOwnMessage={() => {
-            setEditingMessage({ id: actionSheet.messageId, content: actionSheet.content });
-            setActionSheet(null);
-          }}
-          onDeleteOwnMessage={() => handleDeleteOwnMessage(actionSheet.messageId)}
           onClose={() => setActionSheet(null)}
         />
       )}

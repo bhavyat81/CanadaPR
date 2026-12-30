@@ -7,7 +7,14 @@ import { useAuth } from '@/components/AuthProvider';
 import { isAllowlistedAdminEmail } from '@/lib/admin';
 import PageLoader from '@/components/PageLoader';
 
-type Tab = 'overview' | 'reports' | 'users' | 'stats';
+type Tab = 'overview' | 'monitoring' | 'reports' | 'users' | 'stats';
+
+interface MonitorPayload {
+  totals?: { signups: number; logins: number; deletions: number; first_opens: number };
+  period?: { signups: number; logins: number; deletions: number; first_opens: number };
+  daily?: Array<{ day: string; signups: number; logins: number; deletions: number; first_opens: number }>;
+  group_counts?: Array<{ group_key: string; count: number }>;
+}
 
 interface DailySignup {
   day: string;
@@ -67,6 +74,10 @@ export default function AdminPage() {
   const [overviewError, setOverviewError] = useState('');
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
+  const [rangeDays, setRangeDays] = useState(7);
+  const [monitor, setMonitor] = useState<MonitorPayload | null>(null);
+  const [monitorError, setMonitorError] = useState('');
+  const [monitorLoading, setMonitorLoading] = useState(false);
 
   // Reports state
   const [reports, setReports] = useState<Report[]>([]);
@@ -123,11 +134,26 @@ export default function AdminPage() {
     if (!user || !isAdmin) return;
 
     if (tab === 'overview') loadOverview();
+    else if (tab === 'monitoring') loadMonitoring(rangeDays);
     else if (tab === 'reports') loadReports();
     else if (tab === 'users') loadUsers();
     else if (tab === 'stats') loadStats();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, user, isAdmin]);
+  }, [tab, user, isAdmin, rangeDays]);
+
+  const loadMonitoring = async (days: number) => {
+    setMonitorLoading(true);
+    setMonitorError('');
+    const { data, error } = await supabase.rpc('get_admin_monitoring', { p_days: days });
+    if (error || !data) {
+      setMonitorError('Monitoring needs schema_v122 and an admin account. Non-admins cannot query this data.');
+      setMonitor(null);
+      setMonitorLoading(false);
+      return;
+    }
+    setMonitor(data as MonitorPayload);
+    setMonitorLoading(false);
+  };
 
   const loadReports = async () => {
     setReportsLoading(true);
@@ -223,7 +249,7 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 px-4 py-8">
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28">
       <div className="max-w-3xl mx-auto">
         <div className="mb-6 flex items-center gap-3">
           <button
@@ -233,12 +259,12 @@ export default function AdminPage() {
           >
             ←
           </button>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">🛡️ Admin Dashboard</h1>
+          <h1 className="text-[28px] font-bold tracking-tight text-gray-900 dark:text-slate-100">Admin</h1>
         </div>
 
         {/* Tabs */}
         <div className="flex gap-2 mb-6">
-          {(['overview', 'reports', 'users', 'stats'] as Tab[]).map((t) => (
+          {(['overview', 'monitoring', 'reports', 'users', 'stats'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -252,6 +278,68 @@ export default function AdminPage() {
             </button>
           ))}
         </div>
+
+        {tab === 'monitoring' && (
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              {[1, 7, 30].map((days) => (
+                <button
+                  key={days}
+                  onClick={() => setRangeDays(days)}
+                  className={`flex-1 min-h-[44px] rounded-xl text-sm font-semibold ${rangeDays === days ? 'bg-red-600 text-white' : 'bg-white border border-gray-200'}`}
+                >
+                  {days === 1 ? 'Today' : `${days} days`}
+                </button>
+              ))}
+            </div>
+            {monitorLoading ? (
+              <p className="text-center text-gray-400 py-8">Loading monitoring...</p>
+            ) : monitorError ? (
+              <p className="text-sm text-amber-700 bg-amber-50 rounded-xl p-4">{monitorError}</p>
+            ) : monitor ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    ['New signups', monitor.period?.signups ?? 0, monitor.totals?.signups ?? 0],
+                    ['Logins', monitor.period?.logins ?? 0, monitor.totals?.logins ?? 0],
+                    ['Account deletions', monitor.period?.deletions ?? 0, monitor.totals?.deletions ?? 0],
+                    ['App installs (first opens)', monitor.period?.first_opens ?? 0, monitor.totals?.first_opens ?? 0],
+                  ].map(([label, period, total]) => (
+                    <div key={String(label)} className="bg-white rounded-xl p-4 border border-gray-100">
+                      <p className="text-xs text-gray-500">{label}</p>
+                      <p className="text-2xl font-bold text-red-600">{period}</p>
+                      <p className="text-xs text-gray-400">Total {total}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-white rounded-xl p-4 border border-gray-100">
+                  <h3 className="text-sm font-semibold mb-3">Daily counts</h3>
+                  {(monitor.daily ?? []).length === 0 ? (
+                    <p className="text-xs text-gray-400">No events in this range.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {(monitor.daily ?? []).map((row) => (
+                        <div key={row.day} className="text-xs text-gray-700 flex justify-between gap-2">
+                          <span>{row.day}</span>
+                          <span>S {row.signups} · L {row.logins} · D {row.deletions} · I {row.first_opens}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="bg-white rounded-xl p-4 border border-gray-100">
+                  <h3 className="text-sm font-semibold mb-3">Users per group</h3>
+                  {(monitor.group_counts ?? []).map((row) => (
+                    <div key={row.group_key} className="flex justify-between text-sm py-1">
+                      <span>{row.group_key}</span>
+                      <span className="font-semibold">{row.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
+        )}
 
         {tab === 'overview' && (
           <div className="space-y-4">

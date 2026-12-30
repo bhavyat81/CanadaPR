@@ -50,6 +50,11 @@ export default function SignupPage() {
       setError(error.message);
       setSubmitting(false);
     } else {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session) {
+        router.replace('/onboarding');
+        return;
+      }
       setMessage('Account created! Please check your email to confirm, then log in.');
       setSubmitting(false);
     }

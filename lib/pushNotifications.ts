@@ -74,7 +74,14 @@ export async function initPushNotifications(userId: string): Promise<void> {
     });
 
     PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
-      console.log('Push notification tapped:', action);
+      const data = action.notification.data as { group_key?: string } | undefined;
+      const groupKey = data?.group_key;
+      if (!groupKey || typeof window === 'undefined') return;
+      const colon = groupKey.indexOf(':');
+      if (colon === -1) return;
+      const category = encodeURIComponent(groupKey.slice(0, colon));
+      const month = encodeURIComponent(groupKey.slice(colon + 1));
+      window.location.href = `/chat/?category=${category}&month=${month}`;
     });
   } catch (err) {
     console.log('Push notifications not available:', err);

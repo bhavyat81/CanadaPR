@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
+import { getRememberedEmail, setRememberMe, setRememberedEmail } from '@/lib/authStorage';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,8 +15,13 @@ export default function LoginPage() {
   const keyboardHeight = useKeyboardHeight();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMeChecked] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setEmail(getRememberedEmail());
+  }, []);
 
   useEffect(() => {
     if (!loading && !authError && user) {
@@ -40,6 +46,8 @@ export default function LoginPage() {
     setSubmitting(true);
     setError('');
 
+    setRememberMe(rememberMe);
+    setRememberedEmail(email);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
@@ -51,8 +59,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center px-4" style={{ paddingBottom: keyboardHeight }}>
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg p-8 w-full max-w-md">
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 flex items-center justify-center px-4" style={{ paddingBottom: keyboardHeight }}>
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-black/[0.04] p-6 w-full max-w-md">
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
             <Image src="/logo.png" alt="Canada Chat" width={96} height={96} className="shadow-lg rounded-2xl" />
@@ -96,6 +104,20 @@ export default function LoginPage() {
               className="w-full border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-3 text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 appearance-none focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
               placeholder="••••••••"
             />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-slate-300 min-h-[44px]">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMeChecked(e.target.checked)}
+                className="h-4 w-4 accent-red-600"
+              />
+              Remember me
+            </label>
+            <Link href="/forgot-password" className="text-sm text-red-600 font-medium min-h-[44px] inline-flex items-center">
+              Forgot password?
+            </Link>
           </div>
           <button
             type="submit"

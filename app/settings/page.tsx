@@ -8,6 +8,9 @@ import PageLoader from '@/components/PageLoader';
 import { DISCLAIMER_TEXT } from '@/lib/disclaimer';
 import { getNotificationsEnabled, setNotificationsEnabled } from '@/lib/pushNotifications';
 import { isAllowlistedAdminEmail } from '@/lib/admin';
+import { logAppEvent } from '@/lib/appEvents';
+import AvatarPickerModal from '@/components/AvatarPickerModal';
+import UserAvatar from '@/components/UserAvatar';
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
@@ -22,6 +25,12 @@ export default function SettingsPage() {
   const [passwordError, setPasswordError] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [avatar, setAvatar] = useState('dp:maple-leaf');
+  const [role, setRole] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     if (!authLoading && !user) router.push('/login');
@@ -30,6 +39,10 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!user) return;
     getNotificationsEnabled(user.id).then(setNotificationsOn);
+    supabase.from('profiles').select('avatar, role').eq('id', user.id).maybeSingle().then(({ data }) => {
+      if (data?.avatar) setAvatar(data.avatar);
+      if (data?.role) setRole(data.role);
+    });
     supabase.rpc('is_app_admin').then(({ data, error }) => {
       if (!error) setIsAdmin(!!data);
       else setIsAdmin(isAllowlistedAdminEmail(user.email));
@@ -94,14 +107,52 @@ export default function SettingsPage() {
     router.push('/');
   };
 
+  const handleDeleteAccount = async () => {
+    if (!user) return;
+    setDeleting(true);
+    setDeleteError('');
+    await logAppEvent('account_deleted');
+    await supabase.from('group_members').delete().eq('user_id', user.id);
+    const { error } = await supabase.from('profiles').delete().eq('id', user.id);
+    if (error) {
+      setDeleteError(error.message);
+      setDeleting(false);
+      return;
+    }
+    await supabase.auth.signOut();
+    router.push('/');
+  };
+
   if (authLoading || !user) return <PageLoader label="Loading settings…" />;
 
   return (
-    <div className="min-h-screen bg-[#F2F2F7] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="max-w-md mx-auto space-y-4">
-        <h1 className="text-[34px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">Settings</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">Settings</h1>
 
-        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04] flex items-center gap-4">
+          <UserAvatar avatar={avatar} userId={user.id} role={role} size={64} />
+          <div className="flex-1">
+            <p className="font-semibold text-gray-900 dark:text-slate-100">Avatar</p>
+            <p className="text-sm text-gray-500">Choose an illustration or emoji.</p>
+          </div>
+          {!isAdmin && (
+            <button onClick={() => setPickerOpen(true)} className="min-h-[44px] px-3 text-red-600 font-semibold">Change</button>
+          )}
+        </section>
+
+        <button
+          onClick={() => router.push('/calculator')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[68px] shadow-sm border border-black/[0.04] flex items-center justify-between text-left"
+        >
+          <span>
+            <span className="block text-[16px] font-semibold text-gray-900">CRS calculator</span>
+            <span className="block text-[14px] text-gray-500">Estimate your Express Entry score</span>
+          </span>
+          <span className="text-gray-300 text-lg">›</span>
+        </button>
+
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
           <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-2">Notifications</h2>
           <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">
             Get updates when someone posts in a group you joined. Existing accounts stay off until you turn this on.
@@ -120,7 +171,7 @@ export default function SettingsPage() {
           )}
         </section>
 
-        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
           <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">Change password</h2>
           <form onSubmit={handleChangePassword} className="space-y-3">
             <input
@@ -161,7 +212,7 @@ export default function SettingsPage() {
           </form>
         </section>
 
-        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
+        <section id="about" className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
           <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-2">About</h2>
           <p className="text-sm text-gray-700 dark:text-slate-300 leading-relaxed">{DISCLAIMER_TEXT}</p>
           <p className="text-xs text-gray-400 dark:text-slate-500 mt-3">Canada Chat · community groups for PR applicants</p>
@@ -182,7 +233,43 @@ export default function SettingsPage() {
         >
           Log out
         </button>
+
+        <button
+          onClick={() => setShowDelete(true)}
+          className="w-full bg-white dark:bg-slate-800 text-red-600 rounded-2xl p-4 font-semibold border border-red-200 dark:border-red-800"
+        >
+          Delete my account
+        </button>
       </div>
+
+      {showDelete && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 w-full max-w-sm">
+            <h2 className="text-lg font-bold mb-2">Delete my account?</h2>
+            <p className="text-sm text-gray-600 mb-4">This removes your profile and group memberships. This cannot be undone.</p>
+            {deleteError && <p className="text-sm text-red-600 mb-3">{deleteError}</p>}
+            <div className="flex gap-3">
+              <button onClick={() => setShowDelete(false)} className="flex-1 min-h-[44px] rounded-xl bg-gray-100 font-semibold">Cancel</button>
+              <button onClick={handleDeleteAccount} disabled={deleting} className="flex-1 min-h-[44px] rounded-xl bg-red-600 text-white font-semibold disabled:opacity-50">
+                {deleting ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pickerOpen && (
+        <AvatarPickerModal
+          currentAvatar={avatar}
+          userId={user.id}
+          onSelect={async (value) => {
+            setAvatar(value);
+            setPickerOpen(false);
+            await supabase.from('profiles').update({ avatar: value }).eq('id', user.id);
+          }}
+          onCancel={() => setPickerOpen(false)}
+        />
+      )}
     </div>
   );
 }
