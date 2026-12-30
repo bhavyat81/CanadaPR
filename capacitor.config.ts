@@ -3,7 +3,7 @@ import { KeyboardResize } from '@capacitor/keyboard';
 
 const config: CapacitorConfig = {
   appId: 'com.bhavyat.canadapr',
-  appName: 'Canada PR Chat',
+  appName: 'Canada Chat',
   webDir: 'out',
   server: {
     androidScheme: 'https',

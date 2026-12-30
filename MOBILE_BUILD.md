@@ -66,4 +66,4 @@ This rebuilds the web app and syncs to both platforms.
 
 ## App Details
 - **Bundle ID**: com.canadapr.chat
-- **App Name**: Canada PR Chat
+- **App Name**: Canada Chat

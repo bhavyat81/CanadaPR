@@ -1,10 +1,10 @@
-# 🇨🇦 Canada PR Chat
+# 🇨🇦 Canada Chat
 
 A real-time chat application for Canada Permanent Residence (PR) applicants to connect with others who applied in the same month.
 
 ## What is this app?
 
-Canada PR Chat allows PR applicants to join monthly chat groups (e.g., "November 2025 Applicants") and communicate in real-time with fellow applicants who are at the same stage of the process. Share tips, updates, and support each other through the journey to Canadian permanent residency.
+Canada Chat allows PR applicants to join monthly chat groups (e.g., "November 2025 Applicants") and communicate in real-time with fellow applicants who are at the same stage of the process. Share tips, updates, and support each other through the journey to Canadian permanent residency.
 
 ## Screenshots
 

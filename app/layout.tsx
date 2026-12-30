@@ -7,7 +7,7 @@ import SwipeBackProvider from '@/components/SwipeBackProvider';
 import ThemeProvider from '@/components/ThemeProvider';
 
 export const metadata: Metadata = {
-  title: 'Canada PR Chat',
+  title: 'Canada Chat',
   description: 'Connect with fellow Canada PR applicants who applied in the same month as you',
   icons: {
     icon: '/logo.png',
@@ -15,9 +15,9 @@ export const metadata: Metadata = {
     apple: '/logo.png',
   },
   openGraph: {
-    title: 'Canada PR Chat',
+    title: 'Canada Chat',
     description: 'Connect with fellow Canada PR applicants who applied in the same month as you',
-    images: [{ url: '/logo.png', width: 512, height: 512, alt: 'Canada PR Chat' }],
+    images: [{ url: '/logo.png', width: 512, height: 512, alt: 'Canada Chat' }],
   },
 };
 

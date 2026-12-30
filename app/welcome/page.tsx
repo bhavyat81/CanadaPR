@@ -167,7 +167,7 @@ export default function WelcomePage() {
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
-          title: 'Canada PR Chat',
+          title: 'Canada Chat',
           text: 'Connect with fellow Canada PR applicants!',
           url: shareUrl,
         });
