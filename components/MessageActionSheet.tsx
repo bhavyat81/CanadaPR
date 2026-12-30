@@ -40,7 +40,7 @@ export default function MessageActionSheet({
         {row('Copy', onCopy)}
         {row('Delete for me', onDeleteForMe, true)}
         {canDeleteForEveryone && onDeleteForEveryone && row('Delete for everyone', onDeleteForEveryone, true)}
-        {!isOwnMessage && onReport && row('Report', onReport)}
+        {!isOwnMessage && onReport && row('Report message', onReport)}
         {!isOwnMessage && onBlock && row('Block user', onBlock, true)}
         <button onClick={onClose} className="w-full min-h-[52px] px-6 text-[16px] text-gray-500">
           Cancel

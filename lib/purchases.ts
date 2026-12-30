@@ -2,6 +2,8 @@ import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 import {
   GIFT_PRODUCT_ID,
+  MANAGE_SUBSCRIPTIONS_ITMS,
+  MANAGE_SUBSCRIPTIONS_URL,
   PREMIUM_PRODUCT_ID,
   SUPPORTER_PRODUCT_ID,
   TIP_PRODUCTS,
@@ -91,6 +93,39 @@ export async function restorePurchases(): Promise<void> {
   const Purchases = await getPurchases();
   await Purchases.restorePurchases();
   await syncPurchaseWithServer();
+}
+
+export async function logOutPurchases(): Promise<void> {
+  if (!isNativeIos() || !IOS_KEY || !configuredFor) {
+    configuredFor = null;
+    return;
+  }
+  try {
+    const Purchases = await getPurchases();
+    await Purchases.logOut();
+  } catch {
+    // Logout should still clear the Canada Chat session if RevenueCat is unavailable.
+  }
+  configuredFor = null;
+}
+
+export async function getSubscriptionManagementUrl(): Promise<string> {
+  if (isNativeIos() && IOS_KEY) {
+    try {
+      const Purchases = await getPurchases();
+      const { customerInfo } = await Purchases.getCustomerInfo();
+      if (customerInfo.managementURL) return customerInfo.managementURL;
+    } catch {
+      // Fall through to Apple's subscription page.
+    }
+    return MANAGE_SUBSCRIPTIONS_ITMS;
+  }
+  return MANAGE_SUBSCRIPTIONS_URL;
+}
+
+export async function openSubscriptionManagement(): Promise<void> {
+  const url = await getSubscriptionManagementUrl();
+  window.location.href = url;
 }
 
 export async function syncPurchaseWithServer(extra: Record<string, unknown> = {}): Promise<void> {

@@ -161,16 +161,11 @@ export default function ProfilePage() {
       return;
     }
 
-    // Sign out the user
-    const { error: signOutError } = await supabase.auth.signOut();
+    const { signOutApp } = await import('@/lib/session');
+    await signOutApp();
 
     setShowDeleteModal(false);
     setDeleteLoading(false);
-
-    if (signOutError) {
-      setDeleteError('Your data was deleted but we could not sign you out automatically. Please log out manually.');
-      return;
-    }
 
     // Show confirmation message then redirect
     setSuccess(

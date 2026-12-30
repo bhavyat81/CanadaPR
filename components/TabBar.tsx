@@ -21,16 +21,24 @@ export default function TabBar() {
   const pathname = usePathname();
   const { t } = useI18n();
   const [isAdmin, setIsAdmin] = useState(false);
+  const [pendingReports, setPendingReports] = useState(0);
 
   useEffect(() => {
     if (!user) {
       setIsAdmin(false);
+      setPendingReports(0);
       return;
     }
     supabase.rpc('is_app_admin').then(({ data, error }) => {
-      setIsAdmin(!error ? !!data : isAllowlistedAdminEmail(user.email));
+      const admin = !error ? !!data : isAllowlistedAdminEmail(user.email);
+      setIsAdmin(admin);
+      if (admin) {
+        supabase.rpc('get_pending_report_count').then(({ data: count }) => {
+          setPendingReports(Number(count ?? 0));
+        });
+      }
     });
-  }, [user]);
+  }, [user, pathname]);
 
   if (!user || pathname.startsWith('/chat') || pathname.startsWith('/dm')) return null;
 
@@ -64,8 +72,13 @@ export default function TabBar() {
                 active ? 'text-red-600 font-semibold' : 'text-gray-500 dark:text-slate-400 font-medium'
               }`}
             >
-              <span className={`inline-flex items-center justify-center w-12 h-7 rounded-full ${active ? 'bg-red-50 dark:bg-red-950' : ''}`}>
+              <span className={`relative inline-flex items-center justify-center w-12 h-7 rounded-full ${active ? 'bg-red-50 dark:bg-red-950' : ''}`}>
                 <Icon className="w-5 h-5" strokeWidth={1.8} />
+                {tab.href === '/admin' && pendingReports > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold">
+                    {pendingReports}
+                  </span>
+                )}
               </span>
               {labels[tab.href] ?? tab.label}
             </Link>

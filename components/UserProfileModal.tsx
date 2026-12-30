@@ -257,6 +257,7 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
           messageId=""
           messageContent="Profile report"
           groupMonth="profile"
+          reportType="user"
           onClose={() => setReportOpen(false)}
         />
       )}

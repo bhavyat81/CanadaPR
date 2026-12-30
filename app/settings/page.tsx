@@ -16,7 +16,9 @@ import { resolvePrimaryGroupKey } from '@/lib/primaryGroup';
 import { getCategoryLabel } from '@/lib/categories';
 import { formatMonth } from '@/lib/months';
 import { useI18n, type AppLanguage } from '@/lib/i18n';
-import { loadPremiumStatus } from '@/lib/premium';
+import { loadPremiumStatus, type PremiumStatus } from '@/lib/premium';
+import { restorePurchases, openSubscriptionManagement } from '@/lib/purchases';
+import { signOutApp } from '@/lib/session';
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
@@ -24,6 +26,8 @@ export default function SettingsPage() {
   const { t, language, setLanguage } = useI18n();
   const router = useRouter();
   const [showSupporterBadge, setShowSupporterBadge] = useState(true);
+  const [premiumStatus, setPremiumStatus] = useState<PremiumStatus | null>(null);
+  const [premiumMessage, setPremiumMessage] = useState('');
   const [notificationsOn, setNotificationsOn] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
   const [notificationMessage, setNotificationMessage] = useState('');
@@ -66,7 +70,10 @@ export default function SettingsPage() {
       if (!error) setIsAdmin(!!data);
       else setIsAdmin(isAllowlistedAdminEmail(user.email));
     });
-    loadPremiumStatus().then((status) => setShowSupporterBadge(status.show_supporter_badge));
+    loadPremiumStatus().then((status) => {
+      setShowSupporterBadge(status.show_supporter_badge);
+      setPremiumStatus(status);
+    });
   }, [user]);
 
   const handleToggleNotifications = async () => {
@@ -123,7 +130,7 @@ export default function SettingsPage() {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOutApp();
     router.push('/');
   };
 
@@ -139,7 +146,7 @@ export default function SettingsPage() {
       setDeleting(false);
       return;
     }
-    await supabase.auth.signOut();
+    await signOutApp();
     router.push('/');
   };
 
@@ -150,13 +157,40 @@ export default function SettingsPage() {
       <div className="max-w-md mx-auto space-y-4">
         <h1 className="text-[28px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">{t('settings')}</h1>
 
-        <button
-          onClick={() => router.push('/premium')}
-          className="w-full bg-[#B3121C] text-white rounded-2xl px-4 py-3 min-h-[68px] text-left"
-        >
-          <span className="block text-[16px] font-semibold">{t('premiumTitle')}</span>
-          <span className="block text-[14px] text-white/80">{t('premiumPrice')}</span>
-        </button>
+        <section className="bg-[#B3121C] text-white rounded-2xl px-4 py-4 space-y-3">
+          <button onClick={() => router.push('/premium')} className="w-full text-left">
+            <span className="block text-[16px] font-semibold">{t('premiumTitle')}</span>
+            <span className="block text-[14px] text-white/80">
+              {premiumStatus?.is_premium
+                ? `${premiumStatus.source === 'gift' ? 'Gift month' : 'Monthly plan'}${premiumStatus.expires_at ? ` · expires ${new Date(premiumStatus.expires_at).toLocaleDateString()}` : ''}`
+                : t('premiumPrice')}
+            </span>
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={async () => {
+                setPremiumMessage('');
+                try {
+                  await restorePurchases();
+                  setPremiumStatus(await loadPremiumStatus());
+                  setPremiumMessage('Purchases restored for this account.');
+                } catch (err) {
+                  setPremiumMessage(err instanceof Error ? err.message : 'Could not restore purchases.');
+                }
+              }}
+              className="min-h-[44px] rounded-full bg-white text-[#B3121C] font-semibold"
+            >
+              {t('restore')}
+            </button>
+            <button
+              onClick={() => openSubscriptionManagement()}
+              className="min-h-[44px] rounded-full bg-white/15 text-white font-semibold"
+            >
+              Manage or cancel
+            </button>
+          </div>
+          {premiumMessage && <p className="text-[12px] text-white/80">{premiumMessage}</p>}
+        </section>
         <button
           onClick={() => router.push('/support')}
           className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]"

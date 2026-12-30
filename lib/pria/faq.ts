@@ -292,10 +292,14 @@ export const PRIA_FAQ: PriaFaqItem[] = [
   },
 ];
 
-export function matchPriaFaq(query: string, language: 'en' | 'hi' | 'pa' | 'fr' = 'en'): PriaFaqItem[] {
+export function matchPriaFaq(
+  query: string,
+  language: 'en' | 'hi' | 'pa' | 'fr' = 'en',
+  catalog: PriaFaqItem[] = PRIA_FAQ
+): PriaFaqItem[] {
   const q = query.trim().toLowerCase();
-  if (!q) return PRIA_FAQ.slice(0, 6);
-  const scored = PRIA_FAQ.map((item) => {
+  if (!q) return catalog.slice(0, 6);
+  const scored = catalog.map((item) => {
     const hay = `${item.topic} ${item.keywords.join(' ')} ${item.question[language]} ${item.question.en}`.toLowerCase();
     const score = item.keywords.reduce((sum, word) => sum + (q.includes(word) ? 3 : 0), 0)
       + (hay.includes(q) ? 4 : 0)
@@ -303,5 +307,48 @@ export function matchPriaFaq(query: string, language: 'en' | 'hi' | 'pa' | 'fr' 
     return { item, score };
   }).filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score);
-  return (scored.length ? scored.map((row) => row.item) : PRIA_FAQ.slice(0, 4));
+  return (scored.length ? scored.map((row) => row.item) : catalog.slice(0, 4));
+}
+
+export function mergeFaqOverrides(
+  rows: Array<{
+    id: string;
+    topic?: string | null;
+    keywords?: string[] | null;
+    question_en: string;
+    answer_en: string;
+    question_hi?: string | null;
+    answer_hi?: string | null;
+    question_pa?: string | null;
+    answer_pa?: string | null;
+    question_fr?: string | null;
+    answer_fr?: string | null;
+    href?: string | null;
+    official_url?: string | null;
+  }>
+): PriaFaqItem[] {
+  const map = new Map(PRIA_FAQ.map((item) => [item.id, item]));
+  rows.forEach((row) => {
+    const existing = map.get(row.id);
+    map.set(row.id, {
+      id: row.id,
+      topic: row.topic || existing?.topic || 'FAQ',
+      keywords: row.keywords?.length ? row.keywords : existing?.keywords || [],
+      href: row.href || existing?.href,
+      officialUrl: row.official_url || existing?.officialUrl,
+      question: {
+        en: row.question_en,
+        hi: row.question_hi || existing?.question.hi || row.question_en,
+        pa: row.question_pa || existing?.question.pa || row.question_en,
+        fr: row.question_fr || existing?.question.fr || row.question_en,
+      },
+      answer: {
+        en: row.answer_en,
+        hi: row.answer_hi || existing?.answer.hi || row.answer_en,
+        pa: row.answer_pa || existing?.answer.pa || row.answer_en,
+        fr: row.answer_fr || existing?.answer.fr || row.answer_en,
+      },
+    });
+  });
+  return Array.from(map.values());
 }

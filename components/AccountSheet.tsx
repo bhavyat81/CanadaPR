@@ -12,7 +12,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { signOutApp } from '@/lib/session';
 import UserAvatar from './UserAvatar';
 import { useTheme } from './ThemeProvider';
 import { Moon, Sun } from 'lucide-react';
@@ -136,7 +136,7 @@ export default function AccountSheet({
           onClick={async () => {
             onClose();
             if (userId) {
-              await supabase.auth.signOut();
+              await signOutApp();
               router.push('/');
             } else {
               router.push('/login');

@@ -36,6 +36,7 @@ export default function DmClient() {
   const [error, setError] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [reportMessage, setReportMessage] = useState<DmMessage | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -136,14 +137,32 @@ export default function DmClient() {
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
         {messages.map((message) => (
-          <div
+          <button
             key={message.id}
-            className={`max-w-[80%] rounded-2xl px-3 py-2 text-[14px] ${
+            onContextMenu={(event) => {
+              event.preventDefault();
+              if (message.sender_id !== user.id) setReportMessage(message);
+            }}
+            onDoubleClick={() => {
+              if (message.sender_id !== user.id) setReportMessage(message);
+            }}
+            className={`max-w-[80%] rounded-2xl px-3 py-2 text-[14px] text-left ${
               message.sender_id === user.id ? 'ml-auto bg-red-600 text-white' : 'bg-white dark:bg-slate-800'
             }`}
           >
             {message.content}
-          </div>
+            {message.sender_id !== user.id && (
+              <span
+                className="block mt-1 text-[11px] font-semibold text-red-600"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setReportMessage(message);
+                }}
+              >
+                Report message
+              </span>
+            )}
+          </button>
         ))}
       </div>
       <MessageLimitBanner status={status} />
@@ -196,7 +215,19 @@ export default function DmClient() {
           messageId=""
           messageContent="Direct message report"
           groupMonth="dm"
+          reportType="user"
           onClose={() => setReportOpen(false)}
+        />
+      )}
+      {reportMessage && otherId && (
+        <ReportModal
+          reporterId={user.id}
+          reportedUserId={reportMessage.sender_id}
+          messageId={reportMessage.id}
+          messageContent={reportMessage.content}
+          groupMonth="dm"
+          reportType="message"
+          onClose={() => setReportMessage(null)}
         />
       )}
     </div>

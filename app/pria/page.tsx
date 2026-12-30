@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
 import PageLoader from '@/components/PageLoader';
 import { useI18n } from '@/lib/i18n';
-import { matchPriaFaq } from '@/lib/pria/faq';
+import { matchPriaFaq, mergeFaqOverrides, PRIA_FAQ, type PriaFaqItem } from '@/lib/pria/faq';
 import { loadPremiumStatus } from '@/lib/premium';
 import { supabase } from '@/lib/supabase';
 import { navigateBack, parentRoute } from '@/lib/navigation';
@@ -26,6 +26,7 @@ export default function PriaPage() {
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [premium, setPremium] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [catalog, setCatalog] = useState<PriaFaqItem[]>(PRIA_FAQ);
 
   useEffect(() => {
     if (!loading && !user) router.push('/login');
@@ -33,16 +34,19 @@ export default function PriaPage() {
 
   useEffect(() => {
     loadPremiumStatus().then((status) => setPremium(status.is_premium));
+    supabase.from('pria_faq').select('*').then(({ data }) => {
+      if (data?.length) setCatalog(mergeFaqOverrides(data));
+    });
   }, []);
 
-  const suggestions = useMemo(() => matchPriaFaq('', language), [language]);
+  const suggestions = useMemo(() => matchPriaFaq('', language, catalog), [language, catalog]);
 
   const ask = async (text: string) => {
     const question = text.trim();
     if (!question) return;
     setQuery('');
     setTurns((prev) => [...prev, { role: 'user', text: question }]);
-    const faqHits = matchPriaFaq(question, language);
+    const faqHits = matchPriaFaq(question, language, catalog);
     const faq = faqHits[0];
 
     if (premium) {

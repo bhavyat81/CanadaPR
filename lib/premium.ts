@@ -11,6 +11,7 @@ export interface PremiumStatus {
   daily_limit: number;
   is_supporter: boolean;
   show_supporter_badge: boolean;
+  supporter_until?: string | null;
 }
 
 const EMPTY: PremiumStatus = {

@@ -7,7 +7,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { isAllowlistedAdminEmail } from '@/lib/admin';
 import PageLoader from '@/components/PageLoader';
 
-type Tab = 'overview' | 'monitoring' | 'reports' | 'users' | 'stats' | 'premium';
+type Tab = 'overview' | 'monitoring' | 'reports' | 'users' | 'stats' | 'premium' | 'faq';
 
 interface MonitorPayload {
   totals?: { signups: number; logins: number; deletions: number; first_opens: number };
@@ -96,11 +96,23 @@ export default function AdminPage() {
     gift_count?: number;
     tip_count?: number;
     tip_total_cents?: number;
-    subscribers?: Array<{ user_id: string; display_name: string; source: string; expires_at: string | null }>;
+    supporter_count?: number;
+    daily_limit?: number;
+    pending_reports?: number;
+    subscribers?: Array<{ user_id: string; display_name: string; source: string; product_id?: string | null; expires_at: string | null }>;
+    supporters?: Array<{ user_id: string; display_name: string; supporter_until: string | null; tip_count: number }>;
     gifts?: Array<{ id: string; buyer_name: string; recipient_name: string; status: string; created_at: string }>;
     tips?: Array<{ id: string; display_name: string; amount_cents: number; created_at: string }>;
+    audit?: Array<{ id: string; action: string; reason: string; created_at: string }>;
   } | null>(null);
   const [premiumError, setPremiumError] = useState('');
+  const [grantUserId, setGrantUserId] = useState('');
+  const [grantReason, setGrantReason] = useState('');
+  const [dailyLimit, setDailyLimit] = useState('100');
+  const [faqId, setFaqId] = useState('aor');
+  const [faqQuestion, setFaqQuestion] = useState('');
+  const [faqAnswer, setFaqAnswer] = useState('');
+  const [adminMessage, setAdminMessage] = useState('');
 
   // Access control: prefer the database helper, fall back to the allowlist
   // only if the v2 migration has not been applied yet.
@@ -116,6 +128,11 @@ export default function AdminPage() {
       setIsAdmin(allowed);
       setAdminChecked(true);
       if (!allowed) router.replace('/welcome');
+      else {
+        supabase.rpc('get_admin_premium_panel').then(({ data }) => {
+          if (data) setPremiumPanel(data as typeof premiumPanel);
+        });
+      }
     });
   }, [user, authLoading, router]);
 
@@ -148,7 +165,7 @@ export default function AdminPage() {
     else if (tab === 'reports') loadReports();
     else if (tab === 'users') loadUsers();
     else if (tab === 'stats') loadStats();
-    else if (tab === 'premium') loadPremium();
+    else if (tab === 'premium' || tab === 'faq' || tab === 'reports') loadPremium();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, user, isAdmin, rangeDays]);
 
@@ -239,7 +256,9 @@ export default function AdminPage() {
       setPremiumPanel(null);
       return;
     }
-    setPremiumPanel(data as typeof premiumPanel);
+    const panel = data as typeof premiumPanel;
+    setPremiumPanel(panel);
+    if (panel?.daily_limit) setDailyLimit(String(panel.daily_limit));
   };
 
   const handleDismissReport = async (reportId: string) => {
@@ -249,9 +268,22 @@ export default function AdminPage() {
 
   const handleActionReport = async (reportId: string, reportedUserId: string) => {
     await supabase.from('reports').update({ status: 'actioned' }).eq('id', reportId);
-    // Remove all messages by the reported user
-    await supabase.from('messages').delete().eq('sender_id', reportedUserId);
+    await supabase.rpc('admin_ban_user', { p_user_id: reportedUserId, p_reason: 'Report actioned' });
     setReports((prev) => prev.map((r) => r.id === reportId ? { ...r, status: 'actioned' } : r));
+  };
+
+  const handleDeleteReportedMessage = async (report: Report) => {
+    if (report.message_id) {
+      await supabase.rpc('admin_delete_reported_message', { p_message_id: report.message_id, p_reason: report.reason });
+    }
+    await supabase.from('reports').update({ status: 'actioned' }).eq('id', report.id);
+    setReports((prev) => prev.map((r) => r.id === report.id ? { ...r, status: 'actioned' } : r));
+  };
+
+  const handleMuteReportedUser = async (report: Report) => {
+    await supabase.rpc('admin_mute_user', { p_user_id: report.reported_user_id, p_hours: 24, p_reason: report.reason });
+    await supabase.from('reports').update({ status: 'actioned' }).eq('id', report.id);
+    setReports((prev) => prev.map((r) => r.id === report.id ? { ...r, status: 'actioned' } : r));
   };
 
   if (authLoading || !adminChecked) {
@@ -286,7 +318,7 @@ export default function AdminPage() {
 
         {/* Tabs */}
         <div className="flex flex-wrap gap-2 mb-6">
-          {(['overview', 'monitoring', 'reports', 'users', 'stats', 'premium'] as Tab[]).map((t) => (
+          {(['overview', 'monitoring', 'reports', 'users', 'stats', 'premium', 'faq'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -296,7 +328,7 @@ export default function AdminPage() {
                   : 'bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700'
               }`}
             >
-              {t}
+              {t}{t === 'reports' && (premiumPanel?.pending_reports ?? 0) > 0 ? ` (${premiumPanel?.pending_reports})` : ''}
             </button>
           ))}
         </div>
@@ -461,18 +493,30 @@ export default function AdminPage() {
                     <span>{new Date(r.created_at).toLocaleDateString()}</span>
                   </div>
                   {r.status === 'pending' && (
-                    <div className="flex gap-2 mt-3">
+                    <div className="grid grid-cols-2 gap-2 mt-3">
                       <button
                         onClick={() => handleDismissReport(r.id)}
-                        className="flex-1 py-2 text-xs font-medium bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors"
+                        className="py-2 text-xs font-medium bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-lg"
                       >
                         Dismiss
                       </button>
                       <button
-                        onClick={() => handleActionReport(r.id, r.reported_user_id)}
-                        className="flex-1 py-2 text-xs font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                        onClick={() => handleDeleteReportedMessage(r)}
+                        className="py-2 text-xs font-medium bg-gray-100 dark:bg-slate-700 rounded-lg"
                       >
-                        Ban User &amp; Delete Messages
+                        Delete message
+                      </button>
+                      <button
+                        onClick={() => handleMuteReportedUser(r)}
+                        className="py-2 text-xs font-medium bg-amber-100 text-amber-800 rounded-lg"
+                      >
+                        Mute 24h
+                      </button>
+                      <button
+                        onClick={() => handleActionReport(r.id, r.reported_user_id)}
+                        className="py-2 text-xs font-medium bg-red-600 text-white rounded-lg"
+                      >
+                        Ban user
                       </button>
                     </div>
                   )}
@@ -544,10 +588,65 @@ export default function AdminPage() {
                     <p className="text-2xl font-bold text-red-600">${(((premiumPanel?.tip_total_cents ?? 0) / 100).toFixed(2))}</p>
                   </div>
                 </div>
+                <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100 space-y-2">
+                  <h3 className="text-sm font-semibold">Grant or revoke Premium</h3>
+                  <input value={grantUserId} onChange={(e) => setGrantUserId(e.target.value)} placeholder="User id" className="w-full border rounded-lg px-3 py-2 text-sm" />
+                  <input value={grantReason} onChange={(e) => setGrantReason(e.target.value)} placeholder="Reason (required)" className="w-full border rounded-lg px-3 py-2 text-sm" />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={async () => {
+                        setAdminMessage('');
+                        const { error } = await supabase.rpc('admin_grant_premium', { p_user_id: grantUserId, p_reason: grantReason });
+                        setAdminMessage(error ? error.message : 'Premium granted.');
+                        loadPremium();
+                      }}
+                      className="flex-1 min-h-[40px] rounded-lg bg-red-600 text-white text-sm font-semibold"
+                    >
+                      Grant
+                    </button>
+                    <button
+                      onClick={async () => {
+                        setAdminMessage('');
+                        const { error } = await supabase.rpc('admin_revoke_premium', { p_user_id: grantUserId, p_reason: grantReason });
+                        setAdminMessage(error ? error.message : 'Premium revoked.');
+                        loadPremium();
+                      }}
+                      className="flex-1 min-h-[40px] rounded-lg bg-gray-100 text-sm font-semibold"
+                    >
+                      Revoke
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <input value={dailyLimit} onChange={(e) => setDailyLimit(e.target.value)} className="flex-1 border rounded-lg px-3 py-2 text-sm" />
+                    <button
+                      onClick={async () => {
+                        const { error } = await supabase.rpc('admin_set_daily_limit', { p_limit: Number(dailyLimit), p_reason: 'Admin limit change' });
+                        setAdminMessage(error ? error.message : 'Daily limit updated.');
+                        loadPremium();
+                      }}
+                      className="px-3 rounded-lg bg-red-600 text-white text-sm font-semibold"
+                    >
+                      Set limit
+                    </button>
+                  </div>
+                  {adminMessage && <p className="text-xs text-gray-600">{adminMessage}</p>}
+                </div>
                 <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
-                  <h3 className="text-sm font-semibold mb-3">Subscribers</h3>
+                  <h3 className="text-sm font-semibold mb-3">Premium users</h3>
                   {(premiumPanel?.subscribers ?? []).map((row) => (
-                    <p key={row.user_id} className="text-sm py-1">{row.display_name} · {row.source} · {row.expires_at ? new Date(row.expires_at).toLocaleDateString() : '—'}</p>
+                    <p key={row.user_id} className="text-sm py-1">{row.display_name} · {row.source} · {row.product_id || 'plan'} · {row.expires_at ? new Date(row.expires_at).toLocaleDateString() : '—'}</p>
+                  ))}
+                </div>
+                <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
+                  <h3 className="text-sm font-semibold mb-3">Supporters</h3>
+                  {(premiumPanel?.supporters ?? []).map((row) => (
+                    <p key={row.user_id} className="text-sm py-1">{row.display_name} · tips {row.tip_count} · {row.supporter_until ? new Date(row.supporter_until).toLocaleDateString() : 'tip badge'}</p>
+                  ))}
+                </div>
+                <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
+                  <h3 className="text-sm font-semibold mb-3">Audit</h3>
+                  {(premiumPanel?.audit ?? []).slice(0, 20).map((row) => (
+                    <p key={row.id} className="text-xs py-1">{row.action} · {row.reason}</p>
                   ))}
                 </div>
                 <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
@@ -564,6 +663,30 @@ export default function AdminPage() {
                 </div>
               </>
             )}
+          </div>
+        )}
+
+        {tab === 'faq' && (
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100 space-y-2">
+            <h3 className="text-sm font-semibold">PRia FAQ editor</h3>
+            <input value={faqId} onChange={(e) => setFaqId(e.target.value)} placeholder="FAQ id, e.g. aor" className="w-full border rounded-lg px-3 py-2 text-sm" />
+            <input value={faqQuestion} onChange={(e) => setFaqQuestion(e.target.value)} placeholder="English question" className="w-full border rounded-lg px-3 py-2 text-sm" />
+            <textarea value={faqAnswer} onChange={(e) => setFaqAnswer(e.target.value)} placeholder="English answer" className="w-full min-h-[96px] border rounded-lg px-3 py-2 text-sm" />
+            <button
+              onClick={async () => {
+                const { error } = await supabase.rpc('admin_upsert_pria_faq', {
+                  p_id: faqId,
+                  p_question_en: faqQuestion,
+                  p_answer_en: faqAnswer,
+                  p_topic: faqId,
+                });
+                setAdminMessage(error ? error.message : 'FAQ saved.');
+              }}
+              className="w-full min-h-[44px] rounded-lg bg-red-600 text-white font-semibold"
+            >
+              Save FAQ
+            </button>
+            {adminMessage && <p className="text-xs text-gray-600">{adminMessage}</p>}
           </div>
         )}
 
