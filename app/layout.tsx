@@ -6,6 +6,8 @@ import Navbar from '@/components/Navbar';
 import SwipeBackProvider from '@/components/SwipeBackProvider';
 import ThemeProvider from '@/components/ThemeProvider';
 import DisclaimerGate from '@/components/DisclaimerGate';
+import TabBar from '@/components/TabBar';
+import AppMain from '@/components/AppMain';
 
 export const metadata: Metadata = {
   title: 'Canada Chat',
@@ -26,6 +28,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  themeColor: '#D42630',
 };
 
 export default function RootLayout({
@@ -35,13 +38,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
-      <body className="h-full bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 font-sans flex flex-col">
+      <body className="h-full bg-[#F2F2F7] dark:bg-slate-900 text-gray-900 dark:text-slate-100 flex flex-col">
         <ThemeProvider>
           <AuthProvider>
             <SwipeBackProvider>
               <DisclaimerGate>
                 <Navbar />
-                <main className="flex-1 min-h-0">{children}</main>
+                <AppMain>{children}</AppMain>
+                <TabBar />
               </DisclaimerGate>
             </SwipeBackProvider>
           </AuthProvider>

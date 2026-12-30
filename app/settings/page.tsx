@@ -97,9 +97,9 @@ export default function SettingsPage() {
   if (authLoading || !user) return <PageLoader label="Loading settings…" />;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 px-4 py-8 page-fade-in">
+    <div className="min-h-screen bg-[#F2F2F7] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="max-w-md mx-auto space-y-4">
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Settings</h1>
+        <h1 className="text-[34px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">Settings</h1>
 
         <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-slate-700">
           <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-2">Notifications</h2>
