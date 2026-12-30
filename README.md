@@ -6,6 +6,10 @@ A real-time chat application for Canada Permanent Residence (PR) applicants to c
 
 Canada Chat allows PR applicants to join monthly chat groups (e.g., "November 2025 Applicants") and communicate in real-time with fellow applicants who are at the same stage of the process. Share tips, updates, and support each other through the journey to Canadian permanent residency.
 
+We don't provide legal or immigration advice. We just create groups so people can share their updates.
+
+Before releasing v1.2.0, run `supabase/schema_v120_canada_chat_v2.sql` in the Supabase SQL editor. The migration is additive and does not delete existing users, groups, or messages.
+
 ## Screenshots
 
 > _Add screenshots here after deploying the app_
