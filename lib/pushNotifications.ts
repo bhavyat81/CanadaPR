@@ -13,9 +13,42 @@ export async function savePushToken(userId: string, token: string): Promise<void
   }
 }
 
+export async function getNotificationsEnabled(userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('notifications_enabled')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (error || !data) return false;
+  return !!data.notifications_enabled;
+}
+
+export async function setNotificationsEnabled(userId: string, enabled: boolean): Promise<boolean> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ notifications_enabled: enabled })
+    .eq('id', userId);
+
+  if (error) {
+    console.error('Failed to update notification preference:', error);
+    return false;
+  }
+
+  if (enabled) {
+    initialized = false;
+    await initPushNotifications(userId);
+  }
+  return true;
+}
+
 export async function initPushNotifications(userId: string): Promise<void> {
   if (initialized) return;
   if (!isNativeCapacitor()) return;
+
+  const enabled = await getNotificationsEnabled(userId);
+  if (!enabled) return;
+
   initialized = true;
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
@@ -44,7 +77,6 @@ export async function initPushNotifications(userId: string): Promise<void> {
       console.log('Push notification tapped:', action);
     });
   } catch (err) {
-    // Silently fail on web/SSR where the plugin is not available
     console.log('Push notifications not available:', err);
   }
 }

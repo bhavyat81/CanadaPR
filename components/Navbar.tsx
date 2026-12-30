@@ -38,6 +38,7 @@ export default function Navbar() {
                 <Link href="/welcome" className="hover:text-emerald-100 transition-colors">Home</Link>
                 <Link href="/groups" className="hover:text-emerald-100 transition-colors">Groups</Link>
                 <Link href="/profile" className="hover:text-emerald-100 transition-colors">My Profile</Link>
+                <Link href="/settings" className="hover:text-emerald-100 transition-colors">Settings</Link>
                 <span className="text-emerald-100 text-sm truncate max-w-[150px]">{user.email}</span>
                 <button
                   onClick={handleLogout}
@@ -124,6 +125,9 @@ export default function Navbar() {
                 </Link>
                 <Link href="/profile" onClick={closeMenu} className="block hover:text-emerald-100 transition-colors">
                   My Profile
+                </Link>
+                <Link href="/settings" onClick={closeMenu} className="block hover:text-emerald-100 transition-colors">
+                  Settings
                 </Link>
                 <div className="text-emerald-100 text-sm truncate">{user.email}</div>
                 <button
