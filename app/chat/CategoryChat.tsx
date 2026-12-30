@@ -20,7 +20,10 @@ import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { hapticMedium, hapticHeavy, hapticSuccess, hapticLight } from '@/lib/haptics';
 import { isMuted, toggleMute } from '@/lib/muteUtils';
 import { isAllowlistedAdminEmail } from '@/lib/admin';
+import { parentRoute } from '@/lib/navigation';
+import { sectionForCategory } from '@/lib/streams';
 import { removeChatMedia } from '@/lib/chatMedia';
+import { loadHiddenGroups, saveHiddenGroups } from '@/lib/homeGroups';
 
 const MESSAGES_LIMIT = 100;
 const SCROLL_HIGHLIGHT_COLOR = 'rgba(99,102,241,0.2)';
@@ -102,6 +105,7 @@ export default function CategoryChat({
   const [senderRoles, setSenderRoles] = useState<Record<string, string>>({});
   const [senderAvatars, setSenderAvatars] = useState<Record<string, string | null>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hiddenOnHome, setHiddenOnHome] = useState(false);
   const [showGroupInfo, setShowGroupInfo] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -293,6 +297,11 @@ export default function CategoryChat({
       });
     }
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    loadHiddenGroups(user.id).then((keys) => setHiddenOnHome(keys.includes(groupKey)));
+  }, [user, groupKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -497,7 +506,7 @@ export default function CategoryChat({
       return;
     }
 
-    router.push(`/groups/category?cat=${encodeURIComponent(decodedCategory)}`);
+    router.push(parentRoute('/chat/', `category=${encodeURIComponent(decodedCategory)}&month=${encodeURIComponent(month)}`));
   };
 
   const handleBlockUserFromActionSheet = async () => {
@@ -760,7 +769,13 @@ export default function CategoryChat({
       <div className="bg-white dark:bg-slate-800 border-b border-black/[0.04] px-3 py-2">
         <div className="max-w-4xl mx-auto flex items-center gap-2">
           <button
-            onClick={() => router.push(`/groups/category?cat=${encodeURIComponent(decodedCategory)}`)}
+            onClick={() => {
+              if (window.history.state?.canadaChatPhoto || document.querySelector('[data-chat-photo-viewer="true"]')) {
+                window.history.back();
+                return;
+              }
+              router.push(parentRoute('/chat/', `category=${encodeURIComponent(decodedCategory)}&month=${encodeURIComponent(decodedMonth)}&section=${encodeURIComponent(sectionForCategory(decodedCategory))}`));
+            }}
             className="min-h-[44px] min-w-[44px] text-red-600 text-xl font-bold"
             aria-label="Back"
             title="Back"
@@ -790,6 +805,31 @@ export default function CategoryChat({
                 {isMember && (
                   <button onClick={() => { handleToggleMute(); setMenuOpen(false); }} className="w-full text-left px-4 min-h-[44px] text-sm">
                     {muted ? 'Unmute notifications' : 'Mute notifications'}
+                  </button>
+                )}
+                {isMember && user && (
+                  <button
+                    onClick={async () => {
+                      setMenuOpen(false);
+                      await supabase.from('profiles').update({ primary_group_key: groupKey }).eq('id', user.id);
+                    }}
+                    className="w-full text-left px-4 min-h-[44px] text-sm"
+                  >
+                    Set as primary
+                  </button>
+                )}
+                {isMember && user && (
+                  <button
+                    onClick={async () => {
+                      setMenuOpen(false);
+                      const hidden = await loadHiddenGroups(user.id);
+                      const next = hidden.includes(groupKey) ? hidden.filter((key) => key !== groupKey) : [...hidden, groupKey];
+                      await saveHiddenGroups(user.id, next);
+                      setHiddenOnHome(next.includes(groupKey));
+                    }}
+                    className="w-full text-left px-4 min-h-[44px] text-sm"
+                  >
+                    {hiddenOnHome ? 'Show on Home' : 'Remove from Home'}
                   </button>
                 )}
                 <button onClick={() => { setSearchOpen(true); setMenuOpen(false); }} className="w-full text-left px-4 min-h-[44px] text-sm">Search</button>
@@ -840,7 +880,23 @@ export default function CategoryChat({
               <button onClick={() => setShowMembers(false)} className="min-h-[44px] px-2" aria-label="Close members">Close</button>
             </div>
             {members.map((member) => (
-              <button key={member.id} onClick={() => { setSelectedUserId(member.id); setShowMembers(false); }} className="w-full flex items-center gap-3 min-h-[52px] text-left">
+              <button
+                key={member.id}
+                onClick={() => { setSelectedUserId(member.id); setShowMembers(false); }}
+                onTouchStart={() => {
+                  const timer = window.setTimeout(() => {
+                    setSelectedUserId(member.id);
+                    setShowMembers(false);
+                  }, 500);
+                  (window as unknown as { __memberPress?: number }).__memberPress = timer;
+                }}
+                onTouchEnd={() => {
+                  const timer = (window as unknown as { __memberPress?: number }).__memberPress;
+                  if (timer) window.clearTimeout(timer);
+                }}
+                onContextMenu={(e) => { e.preventDefault(); setSelectedUserId(member.id); setShowMembers(false); }}
+                className="w-full flex items-center gap-3 min-h-[52px] text-left"
+              >
                 <span className="text-sm font-medium">{member.display_name}</span>
                 {(member.role === 'admin' || member.role === 'creator_admin') && (
                   <span className="text-[10px] bg-red-600 text-white rounded-full px-1.5 py-0.5">Admin</span>
@@ -934,10 +990,8 @@ export default function CategoryChat({
                     onReply={(msgId, name, text) => setReplyingTo({ messageId: msgId, senderName: name, content: text })}
                     onScrollToMessage={scrollToMessage}
                     onClickUsername={setSelectedUserId}
-                    onLongPressUsername={(userId, userName, userRole) => {
-                      if (isAdmin && userId !== user?.id) {
-                        setAdminActionTarget({ userId, userName, userRole });
-                      }
+                    onLongPressUsername={(userId) => {
+                      setSelectedUserId(userId);
                     }}
                     onLongPress={(messageId, senderId, content) => {
                       hapticMedium();

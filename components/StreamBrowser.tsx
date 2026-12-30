@@ -22,11 +22,12 @@ export interface StreamChoice {
 interface StreamBrowserProps {
   memberCounts?: Record<string, number>;
   userCategory?: string | null;
+  initialSection?: StreamSectionId | null;
   onSelectStream: (choice: StreamChoice) => void;
 }
 
-export default function StreamBrowser({ memberCounts = {}, userCategory, onSelectStream }: StreamBrowserProps) {
-  const [section, setSection] = useState<StreamSectionId | null>(null);
+export default function StreamBrowser({ memberCounts = {}, userCategory, initialSection = null, onSelectStream }: StreamBrowserProps) {
+  const [section, setSection] = useState<StreamSectionId | null>(initialSection);
   const [branchId, setBranchId] = useState<string | null>(null);
   const [province, setProvince] = useState<string | null>(null);
 
@@ -57,7 +58,7 @@ export default function StreamBrowser({ memberCounts = {}, userCategory, onSelec
 
   return (
     <div className="space-y-3">
-      {(section || branchId || province) && (
+      {(branchId || province || (section && !initialSection)) && (
         <button onClick={back} className="min-h-[44px] text-[15px] font-semibold text-red-600">
           Back
         </button>
@@ -72,7 +73,13 @@ export default function StreamBrowser({ memberCounts = {}, userCategory, onSelec
           {STREAM_SECTIONS.map((item) => (
             <button
               key={item.id}
-              onClick={() => setSection(item.id)}
+              onClick={() => {
+                if (item.id === 'non-express-entry') {
+                  onSelectStream({ category: 'pnp', branchId: 'base-pnp', section: 'non-express-entry' });
+                  return;
+                }
+                setSection(item.id);
+              }}
               className="w-full bg-white dark:bg-slate-800 rounded-2xl border border-black/[0.04] shadow-sm p-4 text-left min-h-[96px] flex items-center gap-3"
             >
               <span className="w-11 h-11 rounded-full bg-red-50 text-red-600 inline-flex items-center justify-center text-[15px] font-bold">
@@ -88,7 +95,7 @@ export default function StreamBrowser({ memberCounts = {}, userCategory, onSelec
         </div>
       )}
 
-      {section && !branchId && (
+      {section && section !== 'non-express-entry' && !branchId && (
         <div className="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-black/[0.04] shadow-sm divide-y divide-gray-100">
           {branchesForSection(section).map((item) => (
             <button
@@ -106,7 +113,7 @@ export default function StreamBrowser({ memberCounts = {}, userCategory, onSelec
         </div>
       )}
 
-      {branch?.byProvince && !province && (
+      {false && branch?.byProvince && !province && (
         <div className="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-black/[0.04] shadow-sm divide-y divide-gray-100">
           {STREAM_PROVINCES.map((item) => (
             <button
@@ -121,7 +128,7 @@ export default function StreamBrowser({ memberCounts = {}, userCategory, onSelec
         </div>
       )}
 
-      {branch && (!branch.byProvince || province) && (
+      {branch && (
         <div className="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-black/[0.04] shadow-sm divide-y divide-gray-100">
           {categoriesForBranch(branch, userCategory).map((category) => (
             <button

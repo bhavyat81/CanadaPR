@@ -162,6 +162,8 @@ export default function ChatMessage({
     }
   };
 
+  const closeLightbox = useCallback(() => setLightboxOpen(false), []);
+
   const handleUsernameClick = () => {
     cancelUsernameLongPress();
     onClickUsername?.(senderId);
@@ -178,7 +180,7 @@ export default function ChatMessage({
   return (
     <>
       {lightboxOpen && resolvedImage && (
-        <ImageViewer src={resolvedImage} onClose={() => setLightboxOpen(false)} />
+        <ImageViewer src={resolvedImage} onClose={closeLightbox} />
       )}
 
       <div
@@ -206,7 +208,21 @@ export default function ChatMessage({
 
         {/* Avatar on the left for other people's messages */}
         {!isOwnMessage && (
-          <div className="mr-2 flex-shrink-0">{avatarEl}</div>
+          <button
+            type="button"
+            className="mr-2 flex-shrink-0"
+            aria-label={`View ${senderName}'s PR journey`}
+            onClick={handleUsernameClick}
+            onTouchStart={handleUsernameTouchStart}
+            onTouchEnd={cancelUsernameLongPress}
+            onTouchMove={cancelUsernameLongPress}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              onLongPressUsername?.(senderId, senderName, senderRole);
+            }}
+          >
+            {avatarEl}
+          </button>
         )}
 
         {/* Bubble column — max 75% width mirrors WhatsApp/iMessage convention */}

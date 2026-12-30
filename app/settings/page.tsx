@@ -11,9 +11,14 @@ import { isAllowlistedAdminEmail } from '@/lib/admin';
 import { logAppEvent } from '@/lib/appEvents';
 import AvatarPickerModal from '@/components/AvatarPickerModal';
 import UserAvatar from '@/components/UserAvatar';
+import { useTheme } from '@/components/ThemeProvider';
+import { resolvePrimaryGroupKey } from '@/lib/primaryGroup';
+import { getCategoryLabel } from '@/lib/categories';
+import { formatMonth } from '@/lib/months';
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
+  const { preference, setPreference } = useTheme();
   const router = useRouter();
   const [notificationsOn, setNotificationsOn] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
@@ -28,6 +33,8 @@ export default function SettingsPage() {
   const [avatar, setAvatar] = useState('dp:maple-leaf');
   const [role, setRole] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [joinedGroups, setJoinedGroups] = useState<string[]>([]);
+  const [primaryGroup, setPrimaryGroup] = useState<string | null>(null);
   const [showDelete, setShowDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -42,6 +49,14 @@ export default function SettingsPage() {
     supabase.from('profiles').select('avatar, role').eq('id', user.id).maybeSingle().then(({ data }) => {
       if (data?.avatar) setAvatar(data.avatar);
       if (data?.role) setRole(data.role);
+    });
+    supabase.from('profiles').select('primary_group_key').eq('id', user.id).maybeSingle().then(({ data, error }) => {
+      if (!error && data?.primary_group_key) setPrimaryGroup(data.primary_group_key);
+    });
+    supabase.from('group_members').select('group_key, joined_at').eq('user_id', user.id).then(({ data }) => {
+      const rows = data ?? [];
+      setJoinedGroups(rows.map((row) => row.group_key));
+      setPrimaryGroup((current) => current || resolvePrimaryGroupKey(null, rows));
     });
     supabase.rpc('is_app_admin').then(({ data, error }) => {
       if (!error) setIsAdmin(!!data);
@@ -150,6 +165,53 @@ export default function SettingsPage() {
             <span className="block text-[14px] text-gray-500">Estimate your Express Entry score</span>
           </span>
           <span className="text-gray-300 text-lg">›</span>
+        </button>
+
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-2">Primary group</h2>
+          <p className="text-sm text-gray-500 mb-3">Home opens this group first. You can change it anytime.</p>
+          <div className="space-y-2">
+            {joinedGroups.length === 0 && <p className="text-sm text-gray-500">Join a group to choose a primary group.</p>}
+            {joinedGroups.map((key) => {
+              const [category, month] = key.split(':');
+              return (
+                <button
+                  key={key}
+                  onClick={async () => {
+                    setPrimaryGroup(key);
+                    await supabase.from('profiles').update({ primary_group_key: key }).eq('id', user.id);
+                  }}
+                  className={`w-full min-h-[48px] rounded-xl px-3 text-left text-[15px] ${primaryGroup === key ? 'bg-red-50 text-red-700 font-semibold' : 'bg-gray-50 dark:bg-slate-700'}`}
+                >
+                  {primaryGroup === key ? '★ ' : ''}{getCategoryLabel(category)}{month ? ` · ${formatMonth(month)}` : ''}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">Appearance</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {(['light', 'dark', 'system'] as const).map((option) => (
+              <button
+                key={option}
+                onClick={() => setPreference(option)}
+                className={`min-h-[44px] rounded-xl text-[14px] font-semibold capitalize ${preference === option ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100'}`}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <button onClick={() => router.push('/help')} className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]">
+          <span className="block text-[16px] font-semibold">Help</span>
+          <span className="block text-[14px] text-gray-500">How to use the app</span>
+        </button>
+        <button onClick={() => router.push('/tips')} className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]">
+          <span className="block text-[16px] font-semibold">Tips</span>
+          <span className="block text-[14px] text-gray-500">Replay the short tips</span>
         </button>
 
         <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">

@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import UserAvatar from './UserAvatar';
+import { useTheme } from './ThemeProvider';
+import { Moon, Sun } from 'lucide-react';
 
 interface AccountSheetProps {
   open: boolean;
@@ -37,6 +39,7 @@ export default function AccountSheet({
   isAdmin,
 }: AccountSheetProps) {
   const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
   if (!open) return null;
 
   const go = (href: string) => {
@@ -50,6 +53,7 @@ export default function AccountSheet({
     { label: 'Notifications', subtitle: 'Group activity and alerts', icon: Bell, href: '/updates', show: !!userId },
     { label: 'CRS calculator', subtitle: 'Estimate your Express Entry score', icon: Calculator, href: '/calculator', show: true },
     { label: 'Admin', subtitle: 'Monitoring and reports', icon: Shield, href: '/admin', show: isAdmin },
+    { label: 'How to use the app', subtitle: 'Welcome to your PR journey', icon: Info, href: '/help', show: true },
     { label: 'Disclaimer / About', subtitle: 'What Canada Chat is and is not', icon: Info, href: '/settings#about', show: true },
   ].filter((row) => row.show);
 
@@ -115,6 +119,14 @@ export default function AccountSheet({
             );
           })}
         </div>
+
+        <button
+          onClick={toggleTheme}
+          className="mt-3 w-full min-h-[52px] rounded-2xl bg-white dark:bg-slate-800 border border-black/[0.04] text-gray-900 dark:text-slate-100 font-semibold inline-flex items-center justify-center gap-2"
+        >
+          {theme === 'dark' ? <Sun className="w-4 h-4" strokeWidth={1.8} /> : <Moon className="w-4 h-4" strokeWidth={1.8} />}
+          {theme === 'dark' ? 'Switch to light' : 'Switch to dark'}
+        </button>
 
         <button
           onClick={async () => {

@@ -253,7 +253,7 @@ export default function AdminPage() {
       <div className="max-w-3xl mx-auto">
         <div className="mb-6 flex items-center gap-3">
           <button
-            onClick={() => router.push('/welcome')}
+            onClick={() => router.push('/settings/')}
             className="text-red-600 dark:text-red-400 font-bold text-lg"
             aria-label="Back"
           >

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, Calculator, ChevronRight, Search, Settings, Users } from 'lucide-react';
+import { Bell, Calculator, Megaphone, Search, Settings, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import { initPushNotifications } from '@/lib/pushNotifications';
@@ -10,6 +10,9 @@ import { getCategoryLabel } from '@/lib/categories';
 import { formatMonth } from '@/lib/months';
 import { DISCLAIMER_TEXT } from '@/lib/disclaimer';
 import GroupAvatar from '@/components/GroupAvatar';
+import { chatHref } from '@/lib/navigation';
+import { resolvePrimaryGroupKey } from '@/lib/primaryGroup';
+import { loadHiddenGroups, saveHiddenGroups } from '@/lib/homeGroups';
 
 interface JoinedGroup {
   group_key: string;
@@ -56,6 +59,11 @@ export default function WelcomePage() {
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [memberCount, setMemberCount] = useState<number | null>(null);
+  const [primaryKey, setPrimaryKey] = useState<string | null>(null);
+  const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
+  const [confirmHideAll, setConfirmHideAll] = useState(false);
+  const [undoHidden, setUndoHidden] = useState<string[] | null>(null);
+  const [cardMenu, setCardMenu] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const pushInitRef = useRef(false);
 
@@ -93,7 +101,7 @@ export default function WelcomePage() {
         setDisplayName(profile.display_name);
 
         const [{ data: memberships }, { data: notes }] = await Promise.all([
-          supabase.from('group_members').select('group_key').eq('user_id', user.id),
+          supabase.from('group_members').select('group_key, joined_at').eq('user_id', user.id),
           supabase
             .from('user_notifications')
             .select('id, group_key, title, body, created_at')
@@ -102,7 +110,9 @@ export default function WelcomePage() {
             .limit(8),
         ]);
 
-        const joined = (memberships as JoinedGroup[]) ?? [];
+        const joined = (memberships as Array<JoinedGroup & { joined_at?: string }>) ?? [];
+        const profilePrimary = await supabase.from('profiles').select('primary_group_key').eq('id', user.id).maybeSingle();
+        const primaryKey = resolvePrimaryGroupKey(profilePrimary.data?.primary_group_key, joined);
         const latestByGroup: Record<string, string> = {};
         ((notes as NotificationRow[]) ?? []).forEach((note) => {
           if (note.group_key && !latestByGroup[note.group_key]) {
@@ -110,14 +120,21 @@ export default function WelcomePage() {
           }
         });
 
-        setGroups(joined.map((group) => ({ ...group, latest: latestByGroup[group.group_key] })));
+        const ordered = [...joined].sort((a, b) => {
+          if (a.group_key === primaryKey) return -1;
+          if (b.group_key === primaryKey) return 1;
+          return 0;
+        });
+        setGroups(ordered.map((group) => ({ ...group, latest: latestByGroup[group.group_key] })));
+        setPrimaryKey(primaryKey);
+        setHiddenKeys(await loadHiddenGroups(user.id));
         setNotifications((notes as NotificationRow[]) ?? []);
 
-        if (joined[0]?.group_key) {
+        if (primaryKey) {
           const { count } = await supabase
             .from('group_members')
             .select('user_id', { count: 'exact', head: true })
-            .eq('group_key', joined[0].group_key);
+            .eq('group_key', primaryKey);
           setMemberCount(count ?? null);
         }
 
@@ -150,7 +167,7 @@ export default function WelcomePage() {
       router.push('/groups');
       return;
     }
-    router.push(`/chat?category=${encodeURIComponent(groupKey.slice(0, colon))}&month=${encodeURIComponent(groupKey.slice(colon + 1))}`);
+    router.push(chatHref(groupKey.slice(0, colon), groupKey.slice(colon + 1)));
   };
 
   const groupLabel = (groupKey: string) => {
@@ -178,15 +195,23 @@ export default function WelcomePage() {
     return <HomeSkeleton />;
   }
 
-  const primary = groups[0];
+  const primary = groups.find((group) => group.group_key === primaryKey) ?? groups[0];
   const latestNote = notifications[0];
+  const visibleGroups = groups.filter((group) => !hiddenKeys.includes(group.group_key));
+
+  const persistHidden = async (next: string[], previous: string[]) => {
+    if (!user) return;
+    setHiddenKeys(next);
+    setUndoHidden(previous);
+    await saveHiddenGroups(user.id, next);
+  };
 
   return (
     <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="w-full max-w-md mx-auto space-y-5">
         <section className="rounded-2xl bg-[#B3121C] text-white p-5 shadow-sm">
           <p className="text-[11px] font-semibold tracking-[0.14em] text-white/70">
-            {primary ? 'YOUR GROUP' : 'LATEST IN YOUR GROUP'}
+            {primary ? '★ PRIMARY GROUP' : 'LATEST IN YOUR GROUP'}
           </p>
           {primary ? (
             <>
@@ -213,7 +238,7 @@ export default function WelcomePage() {
               onClick={() => (primary ? openGroup(primary.group_key) : router.push('/groups'))}
               className="w-full min-h-[48px] rounded-full bg-white text-[#B3121C] font-semibold"
             >
-              {primary ? 'Open group chat' : 'Find my group'}
+              {primary ? 'Open chat' : 'Find my group'}
             </button>
           </div>
         </section>
@@ -223,7 +248,7 @@ export default function WelcomePage() {
             { label: 'My groups', icon: Users, href: '/groups' },
             { label: 'Find my stream', icon: Search, href: '/profile' },
             { label: 'CRS calculator', icon: Calculator, href: '/calculator' },
-            { label: 'Updates', icon: Bell, href: '/updates' },
+            { label: 'How to use', icon: Search, href: '/help' },
           ].map((tile) => {
             const Icon = tile.icon;
             return (
@@ -240,6 +265,15 @@ export default function WelcomePage() {
             );
           })}
         </section>
+
+        <button
+          onClick={() => router.push('/journey')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl border border-black/[0.04] shadow-sm p-4 text-left"
+        >
+          <span className="text-[12px] font-semibold tracking-[0.12em] text-gray-400">GUIDE</span>
+          <span className="block text-[18px] font-bold text-gray-900 dark:text-slate-100 mt-1">Your PR journey explained</span>
+          <span className="block text-[14px] text-gray-500 mt-1">See each stage, what it means, and the milestone you can mark.</span>
+        </button>
 
         <section>
           <div className="flex items-center justify-between mb-2 px-1">
@@ -273,9 +307,14 @@ export default function WelcomePage() {
         <section>
           <div className="flex items-center justify-between mb-2 px-1">
             <h2 className="text-[21px] font-bold text-gray-900 dark:text-slate-100">Your groups</h2>
-            <button onClick={() => router.push('/groups')} className="min-h-[44px] text-[15px] text-red-600 font-semibold">
-              See all
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={() => router.push('/groups')} className="min-h-[44px] text-[15px] text-red-600 font-semibold">
+                See all
+              </button>
+              <button onClick={() => setConfirmHideAll(true)} className="min-h-[44px] text-[14px] font-semibold text-gray-600 dark:text-slate-300">
+                Remove all from Home
+              </button>
+            </div>
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-black/[0.04] shadow-sm">
             {groups.length === 0 ? (
@@ -283,23 +322,37 @@ export default function WelcomePage() {
                 <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100">No groups yet</p>
                 <p className="text-[14px] text-gray-500 mt-1">Join your application month to start sharing updates.</p>
               </div>
+            ) : visibleGroups.length === 0 ? (
+              <div className="px-4 py-5">
+                <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100">No groups on Home</p>
+                <p className="text-[14px] text-gray-500 mt-1">Your memberships are unchanged. Open Groups to find them again.</p>
+              </div>
             ) : (
-              groups.map((group, index) => {
+              visibleGroups.map((group, index) => {
                 const colon = group.group_key.indexOf(':');
                 const category = colon === -1 ? group.group_key : group.group_key.slice(0, colon);
                 const month = colon === -1 ? '' : group.group_key.slice(colon + 1);
                 return (
+                  <div key={group.group_key} className={index > 0 ? 'border-t border-gray-100 dark:border-slate-700' : ''}>
                   <button
-                    key={group.group_key}
                     onClick={() => openGroup(group.group_key)}
-                    className={`w-full text-left px-4 py-3 min-h-[68px] flex items-center gap-3 ${index > 0 ? 'border-t border-gray-100 dark:border-slate-700' : ''}`}
+                    onTouchStart={(event) => {
+                      (event.currentTarget as HTMLButtonElement).dataset.x = String(event.touches[0].clientX);
+                    }}
+                    onTouchEnd={(event) => {
+                      const start = Number((event.currentTarget as HTMLButtonElement).dataset.x || '0');
+                      if (start - event.changedTouches[0].clientX > 70) {
+                        persistHidden([...hiddenKeys, group.group_key], hiddenKeys);
+                      }
+                    }}
+                    className="w-full text-left px-4 py-3 min-h-[68px] flex items-center gap-3"
                   >
                     <span className="rounded-full border border-red-100 p-0.5">
                       <GroupAvatar category={category} size={40} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100 truncate">
-                        {getCategoryLabel(category)}{month ? ` · ${formatMonth(month)}` : ''}
+                        {group.group_key === primaryKey ? '★ ' : ''}{getCategoryLabel(category)}{month ? ` · ${formatMonth(month)}` : ''}
                       </p>
                       <p className="text-[14px] text-gray-500 truncate">
                         {group.latest || (month ? formatMonth(month) : group.group_key)}
@@ -310,8 +363,44 @@ export default function WelcomePage() {
                         {unread[group.group_key]}
                       </span>
                     )}
-                    <ChevronRight className="w-4 h-4 text-gray-300" strokeWidth={1.8} />
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setCardMenu(cardMenu === group.group_key ? null : group.group_key);
+                      }}
+                      className="min-h-[44px] min-w-[32px] text-gray-400"
+                      aria-label="Group actions"
+                    >
+                      ⋮
+                    </span>
                   </button>
+                  {cardMenu === group.group_key && (
+                    <div className="px-4 pb-3 flex gap-2">
+                      <button
+                        onClick={() => {
+                          setCardMenu(null);
+                          persistHidden([...hiddenKeys, group.group_key], hiddenKeys);
+                        }}
+                        className="min-h-[40px] px-3 rounded-full bg-gray-100 dark:bg-slate-700 text-[13px] font-semibold"
+                      >
+                        Remove from Home
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!user) return;
+                          setPrimaryKey(group.group_key);
+                          setCardMenu(null);
+                          await supabase.from('profiles').update({ primary_group_key: group.group_key }).eq('id', user.id);
+                        }}
+                        className="min-h-[40px] px-3 rounded-full bg-red-50 text-red-700 text-[13px] font-semibold"
+                      >
+                        Set as primary
+                      </button>
+                    </div>
+                  )}
+                  </div>
                 );
               })
             )}
@@ -352,8 +441,68 @@ export default function WelcomePage() {
           </div>
         </section>
 
+        <a
+          href="mailto:bhavyat81@gmail.com?subject=Advertising%20on%20Canada%20Chat"
+          className="block rounded-2xl border border-dashed border-gray-300 dark:border-slate-600 bg-white/70 dark:bg-slate-800/80 px-4 py-4"
+        >
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-gray-400">
+            <Megaphone className="w-3.5 h-3.5" strokeWidth={1.8} />
+            AD SLOT
+          </span>
+          <span className="mt-2 flex items-start gap-3">
+            <span className="w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-200 inline-flex items-center justify-center flex-shrink-0">
+              <Megaphone className="w-5 h-5" strokeWidth={1.8} />
+            </span>
+            <span>
+              <span className="block text-[16px] font-semibold text-gray-900 dark:text-slate-100">Get your ad here</span>
+              <span className="block text-[13px] text-gray-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                Reach thousands of Canada PR applicants. Contact bhavyat81@gmail.com for the opportunity.
+              </span>
+            </span>
+          </span>
+        </a>
+
         <p className="text-[12px] leading-relaxed text-gray-400 text-center px-3 pb-2">{DISCLAIMER_TEXT}</p>
       </div>
+
+      {confirmHideAll && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 w-full max-w-sm">
+            <h2 className="text-[18px] font-bold">Remove all from Home?</h2>
+            <p className="text-[14px] text-gray-500 mt-2">This only hides the list on Home. You stay in every group, and chats remain available from Groups.</p>
+            <div className="flex gap-3 mt-4">
+              <button onClick={() => setConfirmHideAll(false)} className="flex-1 min-h-[44px] rounded-full bg-gray-100 dark:bg-slate-700 font-semibold">Cancel</button>
+              <button
+                onClick={() => {
+                  setConfirmHideAll(false);
+                  persistHidden(groups.map((group) => group.group_key), hiddenKeys);
+                }}
+                className="flex-1 min-h-[44px] rounded-full bg-red-600 text-white font-semibold"
+              >
+                Remove all from Home
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {undoHidden && (
+        <div className="fixed left-4 right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 bg-gray-900 text-white rounded-2xl px-4 py-3 flex items-center justify-between">
+          <span className="text-[14px]">Removed from Home</span>
+          <button
+            onClick={async () => {
+              if (!user) return;
+              const restore = undoHidden;
+              setUndoHidden(null);
+              setHiddenKeys(restore);
+              await saveHiddenGroups(user.id, restore);
+            }}
+            className="min-h-[40px] font-semibold text-red-300"
+          >
+            Undo
+          </button>
+        </div>
+      )}
     </div>
   );
 }

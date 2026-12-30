@@ -10,6 +10,7 @@ import { generateMonths } from '@/lib/months';
 import { needsOnboarding } from '@/lib/onboarding';
 import { buildGroupKey, getCategoryLabel } from '@/lib/categories';
 import StreamBrowser from '@/components/StreamBrowser';
+import TipsCarousel from '@/components/TipsCarousel';
 
 const MONTHS = generateMonths();
 
@@ -55,8 +56,13 @@ export default function OnboardingPage() {
       onboarding_completed_at: new Date().toISOString(),
     };
     if (category === 'pnp' && province) payload.pnp_province = province;
+    payload.primary_group_key = buildGroupKey(category, month);
 
-    const { error: profileError } = await supabase.from('profiles').upsert(payload);
+    let { error: profileError } = await supabase.from('profiles').upsert(payload);
+    if (profileError && /primary_group_key/i.test(profileError.message)) {
+      delete payload.primary_group_key;
+      ({ error: profileError } = await supabase.from('profiles').upsert(payload));
+    }
     if (profileError) {
       setError(profileError.message);
       setSaving(false);
@@ -73,7 +79,8 @@ export default function OnboardingPage() {
       setSaving(false);
       return;
     }
-    router.replace('/welcome');
+    setStep(5);
+    setSaving(false);
   };
 
   if (authLoading || !user) {
@@ -89,6 +96,7 @@ export default function OnboardingPage() {
           {step === 2 && 'Your stream'}
           {step === 3 && 'Your month'}
           {step === 4 && 'Join your group'}
+          {step === 5 && 'A few tips'}
         </h1>
 
         {step === 1 && (
@@ -148,6 +156,13 @@ export default function OnboardingPage() {
             <button disabled={!month} onClick={() => setStep(4)} className="w-full min-h-[48px] bg-red-600 text-white rounded-full font-semibold disabled:opacity-50">
               Continue
             </button>
+          </div>
+        )}
+
+        {step === 5 && (
+          <div className="space-y-3">
+            <TipsCarousel onDone={() => router.replace('/welcome')} />
+            <button onClick={() => router.push('/help')} className="w-full min-h-[44px] text-red-600 font-semibold">How to use the app</button>
           </div>
         )}
 

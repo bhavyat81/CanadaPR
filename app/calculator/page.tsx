@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { fetchWithFallback } from '@/lib/fetchWithFallback';
 import { calculateCRS, CRS_DISCLAIMER } from '@/lib/crs/score';
 import { emptyScores, profileToClb, TEST_OPTIONS } from '@/lib/crs/language';
@@ -64,8 +65,17 @@ function ScoreInputs({
   );
 }
 
-export default function CalculatorPage() {
-  const [step, setStep] = useState(0);
+function CalculatorInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [step, setStepState] = useState(0);
+  const setStep = (value: number | ((current: number) => number)) => {
+    setStepState((current) => {
+      const next = typeof value === 'function' ? value(current) : value;
+      router.replace(`/calculator/?step=${next}`);
+      return next;
+    });
+  };
   const [marital, setMarital] = useState<'single' | 'accompanying' | 'not_accompanying' | 'canadian'>('single');
   const [age, setAge] = useState(29);
   const [education, setEducation] = useState<EducationLevel>('bachelors');
@@ -122,6 +132,11 @@ export default function CalculatorPage() {
 
   const result = step === 5 ? calculateCRS(input) : null;
   const firstClb = profileToClb({ language: firstLang, test: firstTest, scores: firstScores });
+
+  useEffect(() => {
+    const fromUrl = Number(searchParams.get('step') || '0');
+    if (!Number.isNaN(fromUrl)) setStepState(Math.min(5, Math.max(0, fromUrl)));
+  }, [searchParams]);
 
   useEffect(() => {
     fetchWithFallback('https://www.canada.ca/content/dam/ircc/documents/json/ee_rounds_123_en.json', { cache: 'no-store' })
@@ -422,5 +437,13 @@ export default function CalculatorPage() {
         {step < 5 && <p className="text-[12px] text-gray-400 text-center">{CRS_DISCLAIMER}</p>}
       </div>
     </div>
+  );
+}
+
+export default function CalculatorPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900" />}>
+      <CalculatorInner />
+    </Suspense>
   );
 }

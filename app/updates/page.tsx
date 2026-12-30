@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import PageLoader from '@/components/PageLoader';
+import { chatHref } from '@/lib/navigation';
 
 interface NotificationRow {
   id: string;
@@ -45,7 +46,7 @@ export default function UpdatesPage() {
       router.push('/groups');
       return;
     }
-    router.push(`/chat?category=${encodeURIComponent(groupKey.slice(0, colon))}&month=${encodeURIComponent(groupKey.slice(colon + 1))}`);
+    router.push(chatHref(groupKey.slice(0, colon), groupKey.slice(colon + 1)));
   };
 
   if (authLoading || loading) return <PageLoader label="Loading updates…" />;

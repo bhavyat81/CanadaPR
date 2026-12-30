@@ -54,7 +54,7 @@ export default function TabBar() {
                 active ? 'text-red-600 font-semibold' : 'text-gray-500 dark:text-slate-400 font-medium'
               }`}
             >
-              <span className={`inline-flex items-center justify-center w-12 h-7 rounded-full ${active ? 'bg-red-50' : ''}`}>
+              <span className={`inline-flex items-center justify-center w-12 h-7 rounded-full ${active ? 'bg-red-50 dark:bg-red-950' : ''}`}>
                 <Icon className="w-5 h-5" strokeWidth={1.8} />
               </span>
               {tab.label}

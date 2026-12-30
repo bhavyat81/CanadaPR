@@ -3,21 +3,15 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { isNativeCapacitor } from '@/lib/capacitor';
+import { navigateBack, parentRoute } from '@/lib/navigation';
 
-const SWIPE_EDGE_THRESHOLD = 30; // px from left edge where swipe must start
-const SWIPE_MIN_DISTANCE = 100;  // minimum horizontal distance to trigger
-const SWIPE_MAX_VERTICAL = 100;  // maximum allowed vertical movement
+const SWIPE_EDGE_THRESHOLD = 30;
+const SWIPE_MIN_DISTANCE = 100;
+const SWIPE_MAX_VERTICAL = 100;
 
-export default function SwipeBackProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function SwipeBackProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
-  // Hide the Capacitor splash screen once the web app has mounted.
-  // Only attempt this on native Capacitor platforms — on web the native bridge
-  // is absent and the dynamic import may fail during Next.js static builds.
   useEffect(() => {
     if (!isNativeCapacitor()) return;
 
@@ -46,7 +40,12 @@ export default function SwipeBackProvider({
         deltaX >= SWIPE_MIN_DISTANCE &&
         deltaY < SWIPE_MAX_VERTICAL
       ) {
-        router.back();
+        if (window.history.state?.canadaChatPhoto || document.querySelector('[data-chat-photo-viewer="true"]')) {
+          window.history.back();
+          return;
+        }
+        const fallback = parentRoute(window.location.pathname, window.location.search);
+        navigateBack(router, fallback);
       }
     };
 
