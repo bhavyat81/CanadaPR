@@ -1,4 +1,4 @@
-export const ADMIN_EMAIL_ALLOWLIST = ['bhavyat81admin@gmail.com'];
+export const ADMIN_EMAIL_ALLOWLIST = ['bhavyat81@gmail.com'];
 
 export function isAllowlistedAdminEmail(email: string | null | undefined): boolean {
   if (!email) return false;

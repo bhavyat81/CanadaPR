@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS admin_allowlist (
 );
 
 INSERT INTO admin_allowlist (email)
-VALUES ('bhavyat81admin@gmail.com')
+VALUES ('bhavyat81@gmail.com')
 ON CONFLICT (email) DO NOTHING;
 
 ALTER TABLE admin_allowlist ENABLE ROW LEVEL SECURITY;

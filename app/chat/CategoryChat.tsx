@@ -18,9 +18,9 @@ import { getCategoryShortLabel, buildGroupKey } from '@/lib/categories';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { hapticMedium, hapticHeavy, hapticSuccess, hapticLight } from '@/lib/haptics';
 import { isMuted, toggleMute } from '@/lib/muteUtils';
+import { isAllowlistedAdminEmail } from '@/lib/admin';
 
 const MESSAGES_LIMIT = 100;
-const CREATOR_EMAIL = 'bhavyat81admin@gmail.com';
 const EDIT_DELETE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
 const SCROLL_HIGHLIGHT_COLOR = 'rgba(99,102,241,0.2)';
 const SCROLL_HIGHLIGHT_DURATION_MS = 1200;
@@ -198,7 +198,7 @@ export default function CategoryChat({
   // Load current user's role (creator is identified by email as a safety net)
   useEffect(() => {
     if (!user) return;
-    if (user.email === CREATOR_EMAIL) {
+    if (isAllowlistedAdminEmail(user.email)) {
       setCurrentUserRole('creator_admin');
       return;
     }
