@@ -36,7 +36,7 @@ export default function Home() {
         </div>
       )}
       {/* Hero Section */}
-      <section className="relative bg-gradient-to-br from-red-600 via-red-700 to-red-900 text-white py-24 px-4 overflow-hidden">
+      <section className="relative bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 text-white py-24 px-4 overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(255,255,255,0.08)_0%,_transparent_60%)]" />
         <div className="max-w-4xl mx-auto text-center relative z-10">
           <div className="flex justify-center mb-8">

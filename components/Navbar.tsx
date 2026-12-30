@@ -23,7 +23,7 @@ export default function Navbar() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <nav className="bg-red-600 text-white shadow-lg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <nav className="bg-emerald-800 text-white shadow-lg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <Link href="/" className="flex items-center space-x-2 text-xl font-bold">
@@ -35,24 +35,24 @@ export default function Navbar() {
           <div className="hidden md:flex items-center space-x-4">
             {user ? (
               <>
-                <Link href="/welcome" className="hover:text-red-200 transition-colors">Home</Link>
-                <Link href="/groups" className="hover:text-red-200 transition-colors">Groups</Link>
-                <Link href="/profile" className="hover:text-red-200 transition-colors">My Profile</Link>
-                <span className="text-red-200 text-sm truncate max-w-[150px]">{user.email}</span>
+                <Link href="/welcome" className="hover:text-emerald-100 transition-colors">Home</Link>
+                <Link href="/groups" className="hover:text-emerald-100 transition-colors">Groups</Link>
+                <Link href="/profile" className="hover:text-emerald-100 transition-colors">My Profile</Link>
+                <span className="text-emerald-100 text-sm truncate max-w-[150px]">{user.email}</span>
                 <button
                   onClick={handleLogout}
-                  className="bg-white text-red-600 px-4 py-2 rounded-lg font-semibold hover:bg-red-50 transition-colors"
+                  className="bg-white text-emerald-800 px-4 py-2 rounded-lg font-semibold hover:bg-emerald-50 transition-colors"
                 >
                   Logout
                 </button>
               </>
             ) : (
               <>
-                <Link href="/" className="hover:text-red-200 transition-colors">Home</Link>
-                <Link href="/login" className="hover:text-red-200 transition-colors">Log In</Link>
+                <Link href="/" className="hover:text-emerald-100 transition-colors">Home</Link>
+                <Link href="/login" className="hover:text-emerald-100 transition-colors">Log In</Link>
                 <Link
                   href="/signup"
-                  className="bg-white text-red-600 px-4 py-2 rounded-lg font-semibold hover:bg-red-50 transition-colors"
+                  className="bg-white text-emerald-800 px-4 py-2 rounded-lg font-semibold hover:bg-emerald-50 transition-colors"
                 >
                   Sign Up
                 </Link>
@@ -61,7 +61,7 @@ export default function Navbar() {
             {/* Dark mode toggle */}
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-lg hover:bg-red-700 transition-colors"
+              className="p-2 rounded-lg hover:bg-emerald-900 transition-colors"
               aria-label="Toggle dark mode"
             >
               {theme === 'dark' ? (
@@ -80,7 +80,7 @@ export default function Navbar() {
           <div className="md:hidden flex items-center gap-2">
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-lg hover:bg-red-700 transition-colors"
+              className="p-2 rounded-lg hover:bg-emerald-900 transition-colors"
               aria-label="Toggle dark mode"
             >
               {theme === 'dark' ? (
@@ -95,7 +95,7 @@ export default function Navbar() {
             </button>
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="p-2 rounded-lg hover:bg-red-700 transition-colors"
+              className="p-2 rounded-lg hover:bg-emerald-900 transition-colors"
               aria-label="Toggle menu"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -112,39 +112,39 @@ export default function Navbar() {
 
       {/* Mobile menu dropdown */}
       {menuOpen && (
-        <div className="md:hidden border-t border-red-500">
+        <div className="md:hidden border-t border-emerald-700">
           <div className="px-4 py-3 space-y-3">
             {user ? (
               <>
-                <Link href="/welcome" onClick={closeMenu} className="block hover:text-red-200 transition-colors">
+                <Link href="/welcome" onClick={closeMenu} className="block hover:text-emerald-100 transition-colors">
                   Home
                 </Link>
-                <Link href="/groups" onClick={closeMenu} className="block hover:text-red-200 transition-colors">
+                <Link href="/groups" onClick={closeMenu} className="block hover:text-emerald-100 transition-colors">
                   Groups
                 </Link>
-                <Link href="/profile" onClick={closeMenu} className="block hover:text-red-200 transition-colors">
+                <Link href="/profile" onClick={closeMenu} className="block hover:text-emerald-100 transition-colors">
                   My Profile
                 </Link>
-                <div className="text-red-200 text-sm truncate">{user.email}</div>
+                <div className="text-emerald-100 text-sm truncate">{user.email}</div>
                 <button
                   onClick={handleLogout}
-                  className="w-full text-left bg-white text-red-600 px-4 py-2 rounded-lg font-semibold hover:bg-red-50 transition-colors"
+                  className="w-full text-left bg-white text-emerald-800 px-4 py-2 rounded-lg font-semibold hover:bg-emerald-50 transition-colors"
                 >
                   Logout
                 </button>
               </>
             ) : (
               <>
-                <Link href="/" onClick={closeMenu} className="block hover:text-red-200 transition-colors">
+                <Link href="/" onClick={closeMenu} className="block hover:text-emerald-100 transition-colors">
                   Home
                 </Link>
-                <Link href="/login" onClick={closeMenu} className="block hover:text-red-200 transition-colors">
+                <Link href="/login" onClick={closeMenu} className="block hover:text-emerald-100 transition-colors">
                   Log In
                 </Link>
                 <Link
                   href="/signup"
                   onClick={closeMenu}
-                  className="block text-center bg-white text-red-600 px-4 py-2 rounded-lg font-semibold hover:bg-red-50 transition-colors"
+                  className="block text-center bg-white text-emerald-800 px-4 py-2 rounded-lg font-semibold hover:bg-emerald-50 transition-colors"
                 >
                   Sign Up
                 </Link>

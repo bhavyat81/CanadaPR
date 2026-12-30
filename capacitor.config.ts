@@ -13,13 +13,13 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: {
       launchShowDuration: 2000,
-      backgroundColor: '#DC2626',
+      backgroundColor: '#0B6B45',
       showSpinner: false,
       launchAutoHide: false,
     },
     StatusBar: {
       style: 'LIGHT',
-      backgroundColor: '#DC2626',
+      backgroundColor: '#0B6B45',
       overlaysWebView: false,
     },
     Keyboard: {
