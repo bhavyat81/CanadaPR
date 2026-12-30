@@ -24,6 +24,10 @@ import { parentRoute } from '@/lib/navigation';
 import { sectionForCategory } from '@/lib/streams';
 import { removeChatMedia } from '@/lib/chatMedia';
 import { loadHiddenGroups, saveHiddenGroups } from '@/lib/homeGroups';
+import { APP_VERSION } from '@/lib/appVersion';
+import { fetchPremiumUserIds, isDailyLimitError } from '@/lib/premium';
+import { usePremium } from '@/components/PremiumProvider';
+import { useLanguage } from '@/components/LanguageProvider';
 
 const MESSAGES_LIMIT = 100;
 const SCROLL_HIGHLIGHT_COLOR = 'rgba(99,102,241,0.2)';
@@ -62,7 +66,10 @@ export default function CategoryChat({
   month: string;
 }) {
   const { user, loading: authLoading } = useAuth();
+  const premium = usePremium();
+  const { t } = useLanguage();
   const router = useRouter();
+  const [premiumIds, setPremiumIds] = useState<Set<string>>(new Set());
   const [messages, setMessages] = useState<Message[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [userProfile, setUserProfile] = useState<{ display_name: string } | null>(null);
@@ -345,6 +352,7 @@ export default function CategoryChat({
           .filter((p): p is ProfileData => !!p && !!p.display_name)
           .map((p) => ({ id: p.id, display_name: p.display_name, avatar_emoji: p.avatar ?? undefined, role: p.role ?? 'member' }));
         setMembers(memberList);
+        fetchPremiumUserIds(memberList.map((member) => member.id)).then(setPremiumIds);
       }
     };
 
@@ -699,6 +707,7 @@ export default function CategoryChat({
       sender_id: user.id,
       sender_name: userProfile.display_name,
       content,
+      client_app_version: APP_VERSION,
     };
     if (imageUrl) {
       insertPayload.image_url = imageUrl;
@@ -722,12 +731,21 @@ export default function CategoryChat({
       data = retry.data;
     }
 
+    if (error && /client_app_version/i.test(error.message || '')) {
+      const fallback = { ...insertPayload };
+      delete fallback.client_app_version;
+      const retry = await supabase.from('messages').insert(fallback).select().single();
+      error = retry.error;
+      data = retry.data;
+    }
+
     if (error) {
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
       console.error('Failed to send message:', error);
-      setSendError('Failed to send message. Please check your connection and try again.');
+      setSendError(isDailyLimitError(error) ? t('dailyHit') : 'Failed to send message. Please check your connection and try again.');
     } else if (data) {
       setMessages((prev) => prev.map((m) => (m.id === optimisticId ? data : m)));
+      premium.refresh();
     }
   };
 
@@ -980,6 +998,7 @@ export default function CategoryChat({
                         ? currentUserRole
                         : (senderRoles[msg.sender_id] ?? 'member')
                     }
+                    senderPremium={premiumIds.has(msg.sender_id) || (msg.sender_id === user?.id && premium.isPremium)}
                     senderAvatar={senderAvatars[msg.sender_id] ?? null}
                     content={msg.content}
                     imageUrl={msg.deleted_at ? undefined : (msg.media_url || msg.image_url)}
@@ -1009,6 +1028,12 @@ export default function CategoryChat({
 
       {/* Chat Input */}
       <div className="max-w-4xl mx-auto w-full">
+        {!premium.isPremium && premium.dailyUsed >= 80 && (
+          <div className="px-4 py-2 bg-amber-50 dark:bg-amber-900/20 border-t border-amber-200 text-amber-800 dark:text-amber-200 text-sm flex items-center justify-between">
+            <span>{premium.dailyUsed >= premium.dailyLimit ? t('dailyHit') : t('dailyRemaining', { count: Math.max(0, premium.dailyLimit - premium.dailyUsed) })}</span>
+            <button onClick={() => router.push('/premium')} className="font-semibold text-red-600">{t('upgrade')}</button>
+          </div>
+        )}
         {sendError && (
           <div className="px-4 py-2 bg-red-50 dark:bg-red-900/20 border-t border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm flex items-center justify-between">
             <span>{sendError}</span>

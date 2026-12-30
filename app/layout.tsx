@@ -9,6 +9,9 @@ import DisclaimerGate from '@/components/DisclaimerGate';
 import TabBar from '@/components/TabBar';
 import AppMain from '@/components/AppMain';
 import AppBootstrap from '@/components/AppBootstrap';
+import LanguageProvider from '@/components/LanguageProvider';
+import PremiumProvider from '@/components/PremiumProvider';
+import PriaFab from '@/components/PriaFab';
 
 export const metadata: Metadata = {
   title: 'Canada Chat',
@@ -41,16 +44,21 @@ export default function RootLayout({
     <html lang="en" className="h-full" suppressHydrationWarning>
       <body className="h-full bg-[#F4F6F6] dark:bg-slate-900 text-gray-900 dark:text-slate-100 flex flex-col">
         <ThemeProvider>
-          <AuthProvider>
-            <SwipeBackProvider>
-              <DisclaimerGate>
-                <AppBootstrap />
-                <Navbar />
-                <AppMain>{children}</AppMain>
-                <TabBar />
-              </DisclaimerGate>
-            </SwipeBackProvider>
-          </AuthProvider>
+          <LanguageProvider>
+            <AuthProvider>
+              <PremiumProvider>
+                <SwipeBackProvider>
+                  <DisclaimerGate>
+                    <AppBootstrap />
+                    <Navbar />
+                    <AppMain>{children}</AppMain>
+                    <PriaFab />
+                    <TabBar />
+                  </DisclaimerGate>
+                </SwipeBackProvider>
+              </PremiumProvider>
+            </AuthProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>

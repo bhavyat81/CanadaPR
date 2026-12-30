@@ -5,6 +5,11 @@ import { supabase } from '@/lib/supabase';
 import { formatMonth } from '@/lib/months';
 import { getCategoryLabel } from '@/lib/categories';
 import StatusTimeline, { JourneyStep } from './StatusTimeline';
+import PremiumBadge from './PremiumBadge';
+import { useRouter } from 'next/navigation';
+import { usePremium } from './PremiumProvider';
+import { startDmThread } from '@/lib/dms';
+import { fetchPremiumUserIds } from '@/lib/premium';
 
 const BLOCK_SUCCESS_DISPLAY_DURATION = 1500;
 
@@ -31,7 +36,11 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
   const [blocking, setBlocking] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [blockError, setBlockError] = useState(false);
+  const [isPremiumUser, setIsPremiumUser] = useState(false);
+  const [dmError, setDmError] = useState('');
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const router = useRouter();
+  const premium = usePremium();
 
   useEffect(() => {
     return () => {
@@ -75,6 +84,9 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
       if (!stepsResult.error && stepsResult.data) {
         setJourneySteps(stepsResult.data);
       }
+
+      const premiumIds = await fetchPremiumUserIds([userId]);
+      if (!cancelled) setIsPremiumUser(premiumIds.has(userId));
 
       setLoading(false);
     };
@@ -145,6 +157,7 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
               <>
                 <h2 className="text-lg font-bold text-gray-800 dark:text-slate-100 truncate">
                   @{profile?.display_name ?? 'Unknown User'}&apos;s PR Journey
+                  {isPremiumUser && <PremiumBadge compact />}
                 </h2>
                 {categoryLabel && (
                   <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">{categoryLabel}</p>
@@ -186,7 +199,31 @@ export default function UserProfileModal({ userId, isOpen, onClose, currentUserI
             />
 
             {currentUserId && currentUserId !== userId && (
-              <div className="mt-5 pt-4 border-t dark:border-slate-700">
+              <div className="mt-5 pt-4 border-t dark:border-slate-700 space-y-2">
+                <button
+                  onClick={async () => {
+                    setDmError('');
+                    const result = await startDmThread(userId);
+                    if (result.thread) {
+                      onClose();
+                      router.push(`/messages/thread/?id=${result.thread.id}`);
+                      return;
+                    }
+                    if (result.error === 'premium_required') {
+                      setDmError('Premium members can start a new direct message.');
+                      router.push('/premium/');
+                      return;
+                    }
+                    setDmError(result.error || 'Could not open this chat.');
+                  }}
+                  className="w-full py-2.5 text-sm font-semibold text-white bg-red-600 rounded-xl"
+                >
+                  Message
+                </button>
+                {dmError && <p className="text-xs text-red-600 text-center">{dmError}</p>}
+                {!premium.isPremium && (
+                  <p className="text-xs text-gray-500 text-center">Free members can reply after a premium member writes first.</p>
+                )}
                 {blocked ? (
                   <p className="text-sm text-center text-gray-500 dark:text-slate-400">
                     ✅ User blocked. Their messages will no longer be visible to you.

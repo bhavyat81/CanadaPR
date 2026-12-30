@@ -7,7 +7,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { isAllowlistedAdminEmail } from '@/lib/admin';
 import PageLoader from '@/components/PageLoader';
 
-type Tab = 'overview' | 'monitoring' | 'reports' | 'users' | 'stats';
+type Tab = 'overview' | 'monitoring' | 'reports' | 'users' | 'stats' | 'premium';
 
 interface MonitorPayload {
   totals?: { signups: number; logins: number; deletions: number; first_opens: number };
@@ -91,6 +91,14 @@ export default function AdminPage() {
   // Stats state
   const [stats, setStats] = useState<Stats | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
+  const [premiumOverview, setPremiumOverview] = useState<{
+    active_subscribers?: number;
+    active_gifts?: number;
+    subscribers?: Array<{ user_id: string; display_name: string; source: string; expires_at: string | null }>;
+    gifts?: Array<{ id: string; buyer_name: string; recipient_name: string; status: string; created_at: string }>;
+  } | null>(null);
+  const [premiumLoading, setPremiumLoading] = useState(false);
+  const [premiumError, setPremiumError] = useState('');
 
   // Access control: prefer the database helper, fall back to the allowlist
   // only if the v2 migration has not been applied yet.
@@ -138,6 +146,7 @@ export default function AdminPage() {
     else if (tab === 'reports') loadReports();
     else if (tab === 'users') loadUsers();
     else if (tab === 'stats') loadStats();
+    else if (tab === 'premium') loadPremium();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, user, isAdmin, rangeDays]);
 
@@ -220,6 +229,20 @@ export default function AdminPage() {
     setStatsLoading(false);
   };
 
+  const loadPremium = async () => {
+    setPremiumLoading(true);
+    setPremiumError('');
+    const { data, error } = await supabase.rpc('get_admin_premium_overview');
+    if (error || !data) {
+      setPremiumError('Premium overview needs schema_v125.');
+      setPremiumOverview(null);
+      setPremiumLoading(false);
+      return;
+    }
+    setPremiumOverview(data as typeof premiumOverview);
+    setPremiumLoading(false);
+  };
+
   const handleDismissReport = async (reportId: string) => {
     await supabase.from('reports').update({ status: 'dismissed' }).eq('id', reportId);
     setReports((prev) => prev.map((r) => r.id === reportId ? { ...r, status: 'dismissed' } : r));
@@ -264,7 +287,7 @@ export default function AdminPage() {
 
         {/* Tabs */}
         <div className="flex gap-2 mb-6">
-          {(['overview', 'monitoring', 'reports', 'users', 'stats'] as Tab[]).map((t) => (
+          {(['overview', 'monitoring', 'reports', 'users', 'stats', 'premium'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -494,6 +517,54 @@ export default function AdminPage() {
                   </div>
                 ))}
               </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'premium' && (
+          <div className="space-y-4">
+            {premiumLoading ? (
+              <p className="text-center text-gray-400 py-8">Loading premium...</p>
+            ) : premiumError ? (
+              <p className="text-sm text-amber-700 bg-amber-50 rounded-xl p-4">{premiumError}</p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
+                    <p className="text-xs text-gray-500">Active subscribers</p>
+                    <p className="text-2xl font-bold text-red-600">{premiumOverview?.active_subscribers ?? 0}</p>
+                  </div>
+                  <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
+                    <p className="text-xs text-gray-500">Active gifts</p>
+                    <p className="text-2xl font-bold text-red-600">{premiumOverview?.active_gifts ?? 0}</p>
+                  </div>
+                </div>
+                <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
+                  <h3 className="text-sm font-semibold mb-3">Premium subscribers</h3>
+                  {(premiumOverview?.subscribers ?? []).length === 0 ? (
+                    <p className="text-xs text-gray-400">No active premium members yet.</p>
+                  ) : (
+                    (premiumOverview?.subscribers ?? []).map((row) => (
+                      <div key={row.user_id} className="flex justify-between text-sm py-1">
+                        <span>{row.display_name}</span>
+                        <span className="text-gray-500">{row.source}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
+                  <h3 className="text-sm font-semibold mb-3">Gifts</h3>
+                  {(premiumOverview?.gifts ?? []).length === 0 ? (
+                    <p className="text-xs text-gray-400">No gifts yet.</p>
+                  ) : (
+                    (premiumOverview?.gifts ?? []).map((row) => (
+                      <div key={row.id} className="text-sm py-1">
+                        {row.buyer_name} → {row.recipient_name} · {row.status}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
             )}
           </div>
         )}

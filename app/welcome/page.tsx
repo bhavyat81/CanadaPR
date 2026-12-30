@@ -246,9 +246,9 @@ export default function WelcomePage() {
         <section className="grid grid-cols-4 gap-2">
           {[
             { label: 'My groups', icon: Users, href: '/groups' },
-            { label: 'Find my stream', icon: Search, href: '/profile' },
-            { label: 'CRS calculator', icon: Calculator, href: '/calculator' },
-            { label: 'How to use', icon: Search, href: '/help' },
+            { label: 'Messages', icon: Bell, href: '/messages' },
+            { label: 'PRia', icon: Search, href: '/pria' },
+            { label: 'Premium', icon: Calculator, href: '/premium' },
           ].map((tile) => {
             const Icon = tile.icon;
             return (

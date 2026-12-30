@@ -10,7 +10,8 @@ export default function PrivacyPage() {
       <ul className="mb-4 list-disc ml-8">
         <li>Account Info: Email address, display name, user ID.</li>
         <li>Profile Data: PR category, journey stages, selected milestones.</li>
-        <li>Chat Content: Messages you send in group chats.</li>
+        <li>Chat Content: Messages you send in group chats and direct messages.</li>
+        <li>Purchase Status: Whether Premium is active, stored on our server after Apple or RevenueCat confirms a purchase. We do not store full payment card numbers.</li>
         <li>Device Info: Basic analytics (page views, errors).</li>
       </ul>
       <h2 className="text-xl font-semibold mt-8 mb-2">How We Use Your Data</h2>

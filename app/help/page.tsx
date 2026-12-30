@@ -10,8 +10,10 @@ import {
   MessageCircle,
   Moon,
   Shield,
+  Sparkles,
   UserRound,
   Users,
+  Crown,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
@@ -38,6 +40,45 @@ const SECTIONS = [
       'Long-press a message to reply, copy, delete it for you, or delete it for everyone when allowed.',
       'Date separators such as Today and Yesterday appear between days.',
       'Use the ⋮ menu to mute the group or leave it.',
+      'Free members can send 100 messages a day across groups and DMs. A counter appears near the limit. Premium is unlimited.',
+    ],
+  },
+  {
+    title: 'Canada Chat Premium',
+    icon: Crown,
+    items: [
+      'Premium is $4.99 USD per month and renews automatically until you cancel in Apple ID subscriptions.',
+      'Open Settings > Canada Chat Premium to subscribe, restore purchases, or manage the subscription.',
+      'Premium members can start 1:1 direct messages. Free members can reply when a premium member writes first.',
+      'A Premium badge appears next to premium members’ names.',
+    ],
+  },
+  {
+    title: 'Direct messages, gifts, and safety',
+    icon: MessageCircle,
+    items: [
+      'Long-press a member or open their profile, then tap Message. Premium is required to start a new DM.',
+      'In a DM, a free member can tap Request premium. A premium member can buy a 1-month gift and assign it to that person.',
+      'Refunds for gifts go to the buyer, following App Store rules.',
+      'Block or report a user from their profile or from a DM. Reports go to the admin team.',
+    ],
+  },
+  {
+    title: 'PRia',
+    icon: Sparkles,
+    items: [
+      'Tap the PRia button to ask about AOR, biometrics, medicals, PPR, CRS, Express Entry versus non-EE, or how to use a screen.',
+      'PRia works offline from a curated FAQ and can open the matching screen.',
+      'Premium members can use optional AI answers when an API key is set. If no key is set, PRia stays on the FAQ.',
+      "PRia always shows: We don't provide legal advice, we just make groups so people can share their updates.",
+    ],
+  },
+  {
+    title: 'Languages',
+    icon: HelpCircle,
+    items: [
+      'Settings > Language lets you choose English, Hindi, Punjabi, or French.',
+      'PRia’s FAQ follows the same language.',
     ],
   },
   {

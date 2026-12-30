@@ -5,6 +5,7 @@ import UserAvatar from './UserAvatar';
 import MessageBody from './MessageBody';
 import ImageViewer from './ImageViewer';
 import { resolveChatMediaUrl } from '@/lib/chatMedia';
+import PremiumBadge from './PremiumBadge';
 
 const LONG_PRESS_DURATION = 500;
 const SWIPE_THRESHOLD = 60; // px to trigger reply
@@ -23,6 +24,7 @@ interface ChatMessageProps {
   senderId: string;
   senderName: string;
   senderRole?: string;
+  senderPremium?: boolean;
   senderAvatar?: string | null;
   content: string;
   imageUrl?: string;
@@ -42,6 +44,7 @@ export default function ChatMessage({
   senderId,
   senderName,
   senderRole = 'member',
+  senderPremium = false,
   senderAvatar = null,
   content,
   imageUrl,
@@ -241,6 +244,7 @@ export default function ChatMessage({
               }}
             >
               {displayName}
+              {senderPremium && <PremiumBadge compact />}
               {isAdminSender && (
                 <span className="ml-1 inline-flex items-center rounded-full bg-red-600 text-white text-[10px] font-semibold px-1.5 py-0.5 align-middle">
                   Admin

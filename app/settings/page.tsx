@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import PageLoader from '@/components/PageLoader';
-import { DISCLAIMER_TEXT } from '@/lib/disclaimer';
 import { getNotificationsEnabled, setNotificationsEnabled } from '@/lib/pushNotifications';
 import { isAllowlistedAdminEmail } from '@/lib/admin';
 import { logAppEvent } from '@/lib/appEvents';
@@ -15,10 +14,15 @@ import { useTheme } from '@/components/ThemeProvider';
 import { resolvePrimaryGroupKey } from '@/lib/primaryGroup';
 import { getCategoryLabel } from '@/lib/categories';
 import { formatMonth } from '@/lib/months';
+import { useLanguage, LANGS } from '@/components/LanguageProvider';
+import { usePremium } from '@/components/PremiumProvider';
+import PremiumBadge from '@/components/PremiumBadge';
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
   const { preference, setPreference } = useTheme();
+  const { t, lang, setLang } = useLanguage();
+  const premium = usePremium();
   const router = useRouter();
   const [notificationsOn, setNotificationsOn] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
@@ -143,7 +147,41 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="max-w-md mx-auto space-y-4">
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">Settings</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">{t('settings')}</h1>
+
+        <button
+          onClick={() => router.push('/premium')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[68px] shadow-sm border border-black/[0.04] flex items-center justify-between text-left"
+        >
+          <span>
+            <span className="flex items-center text-[16px] font-semibold text-gray-900 dark:text-slate-100">
+              {t('premiumTitle')}
+              {premium.isPremium && <PremiumBadge compact />}
+            </span>
+            <span className="block text-[14px] text-gray-500">{premium.isPremium ? t('premiumActive') : t('premiumPrice')}</span>
+          </span>
+          <span className="text-gray-300 text-lg">›</span>
+        </button>
+
+        <button
+          onClick={() => router.push('/messages')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]"
+        >
+          <span className="block text-[16px] font-semibold">{t('messages')}</span>
+          <span className="block text-[14px] text-gray-500">{t('dmPremiumOnly')}</span>
+        </button>
+
+        <button
+          onClick={() => router.push('/pria')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04] flex items-center gap-3"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/pria-avatar.jpg" alt="" className="w-10 h-10 rounded-full" />
+          <span>
+            <span className="block text-[16px] font-semibold">PRia</span>
+            <span className="block text-[14px] text-gray-500">{t('priaIntro')}</span>
+          </span>
+        </button>
 
         <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04] flex items-center gap-4">
           <UserAvatar avatar={avatar} userId={user.id} role={role} size={64} />
@@ -191,23 +229,39 @@ export default function SettingsPage() {
         </section>
 
         <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
-          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">Appearance</h2>
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-2">{t('language')}</h2>
+          <p className="text-sm text-gray-500 mb-3">{t('languageHint')}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {LANGS.map((option) => (
+              <button
+                key={option.id}
+                onClick={() => setLang(option.id)}
+                className={`min-h-[44px] rounded-xl text-[14px] font-semibold ${lang === option.id ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100'}`}
+              >
+                {option.native}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">{t('appearance')}</h2>
           <div className="grid grid-cols-3 gap-2">
             {(['light', 'dark', 'system'] as const).map((option) => (
               <button
                 key={option}
                 onClick={() => setPreference(option)}
-                className={`min-h-[44px] rounded-xl text-[14px] font-semibold capitalize ${preference === option ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100'}`}
+                className={`min-h-[44px] rounded-xl text-[14px] font-semibold ${preference === option ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100'}`}
               >
-                {option}
+                {t(option)}
               </button>
             ))}
           </div>
         </section>
 
         <button onClick={() => router.push('/help')} className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]">
-          <span className="block text-[16px] font-semibold">Help</span>
-          <span className="block text-[14px] text-gray-500">How to use the app</span>
+          <span className="block text-[16px] font-semibold">{t('help')}</span>
+          <span className="block text-[14px] text-gray-500">{t('howToUse')}</span>
         </button>
         <button onClick={() => router.push('/tips')} className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]">
           <span className="block text-[16px] font-semibold">Tips</span>
@@ -275,8 +329,8 @@ export default function SettingsPage() {
         </section>
 
         <section id="about" className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
-          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-2">About</h2>
-          <p className="text-sm text-gray-700 dark:text-slate-300 leading-relaxed">{DISCLAIMER_TEXT}</p>
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-2">{t('about')}</h2>
+          <p className="text-sm text-gray-700 dark:text-slate-300 leading-relaxed">{t('disclaimer')}</p>
           <p className="text-xs text-gray-400 dark:text-slate-500 mt-3">Canada Chat · community groups for PR applicants</p>
         </section>
 
@@ -285,7 +339,7 @@ export default function SettingsPage() {
             onClick={() => router.push('/admin')}
             className="w-full bg-white dark:bg-slate-800 rounded-2xl p-4 text-left font-semibold border border-gray-100 dark:border-slate-700"
           >
-            Admin dashboard →
+            {t('adminDashboard')} →
           </button>
         )}
 
@@ -293,14 +347,14 @@ export default function SettingsPage() {
           onClick={handleLogout}
           className="w-full bg-white dark:bg-slate-800 text-red-600 rounded-2xl p-4 font-semibold border border-red-200 dark:border-red-800"
         >
-          Log out
+          {t('logout')}
         </button>
 
         <button
           onClick={() => setShowDelete(true)}
           className="w-full bg-white dark:bg-slate-800 text-red-600 rounded-2xl p-4 font-semibold border border-red-200 dark:border-red-800"
         >
-          Delete my account
+          {t('deleteAccount')}
         </button>
       </div>
 
