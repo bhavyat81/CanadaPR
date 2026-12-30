@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import CategoryCard from '@/components/CategoryCard';
-import { PR_CATEGORIES } from '@/lib/categories';
+import { ACTIVE_PR_CATEGORIES, ARCHIVED_PR_CATEGORIES } from '@/lib/categories';
 
 interface CategoryCounts {
   [category: string]: number;
@@ -110,7 +110,10 @@ export default function GroupsPage() {
   if (authLoading || loadingData) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center">
-        <div className="text-gray-500 dark:text-slate-400">Loading groups...</div>
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-9 w-9 rounded-full border-2 border-red-200 border-t-red-600 animate-spin" />
+          <div className="text-gray-500 dark:text-slate-400">Loading groups...</div>
+        </div>
       </div>
     );
   }
@@ -167,7 +170,7 @@ export default function GroupsPage() {
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {PR_CATEGORIES.map((category) => (
+          {ACTIVE_PR_CATEGORIES.map((category) => (
             <CategoryCard
               key={category.value}
               category={category}
@@ -176,6 +179,25 @@ export default function GroupsPage() {
             />
           ))}
         </div>
+
+        {userCategory && ARCHIVED_PR_CATEGORIES.some((category) => category.value === userCategory) && (
+          <div className="mt-10">
+            <h2 className="text-lg font-semibold text-gray-800 dark:text-slate-100 mb-3">Your previous stream</h2>
+            <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">
+              This stream is closed or paused for new applicants. Your existing group and messages are unchanged.
+            </p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {ARCHIVED_PR_CATEGORIES.filter((category) => category.value === userCategory).map((category) => (
+                <CategoryCard
+                  key={category.value}
+                  category={category}
+                  memberCount={categoryCounts[category.value] || 0}
+                  isUserCategory
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

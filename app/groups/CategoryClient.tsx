@@ -225,6 +225,11 @@ export default function CategoryClient() {
           </button>
         </div>
         <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100 mb-2">{pageTitle}</h1>
+        {categoryInfo?.status === 'archived' && (
+          <p className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded-lg px-3 py-2 mb-4">
+            {categoryInfo.archiveNote ?? 'This stream is archived. Existing groups and messages are unchanged.'}
+          </p>
+        )}
         <p className="text-sm font-semibold text-gray-600 dark:text-slate-300 mb-5">
           📅 Application Filing Month
         </p>

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import { generateMonths } from '@/lib/months';
-import { PR_CATEGORIES, JOURNEY_STEPS, JOURNEY_STEP_EMOJIS, VISA_OFFICE_STEPS, VISA_OFFICES, formatStepDate, daysSince } from '@/lib/categories';
+import { ACTIVE_PR_CATEGORIES, PR_CATEGORIES, JOURNEY_STEPS, JOURNEY_STEP_EMOJIS, VISA_OFFICE_STEPS, VISA_OFFICES, formatStepDate, daysSince } from '@/lib/categories';
 import { hapticSuccess, hapticError } from '@/lib/haptics';
 
 const PR_MONTHS = generateMonths();
@@ -245,9 +245,14 @@ export default function ProfilePage() {
               className="w-full border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-3 text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
             >
               <option value="">Select your PR category</option>
-              {PR_CATEGORIES.map((cat) => (
+              {ACTIVE_PR_CATEGORIES.map((cat) => (
                 <option key={cat.value} value={cat.value}>{cat.label}</option>
               ))}
+              {prCategory && !ACTIVE_PR_CATEGORIES.some((cat) => cat.value === prCategory) && (
+                <option value={prCategory}>
+                  {PR_CATEGORIES.find((cat) => cat.value === prCategory)?.label ?? prCategory} (archived)
+                </option>
+              )}
             </select>
           </div>
 
