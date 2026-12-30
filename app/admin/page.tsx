@@ -4,10 +4,34 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
+import { isAllowlistedAdminEmail } from '@/lib/admin';
+import PageLoader from '@/components/PageLoader';
 
-const ADMIN_EMAIL = 'bhavyat81admin@gmail.com';
+type Tab = 'overview' | 'monitoring' | 'reports' | 'users' | 'stats';
 
-type Tab = 'reports' | 'users' | 'stats';
+interface MonitorPayload {
+  totals?: { signups: number; logins: number; deletions: number; first_opens: number };
+  period?: { signups: number; logins: number; deletions: number; first_opens: number };
+  daily?: Array<{ day: string; signups: number; logins: number; deletions: number; first_opens: number }>;
+  group_counts?: Array<{ group_key: string; count: number }>;
+}
+
+interface DailySignup {
+  day: string;
+  count: number;
+}
+
+interface GroupCount {
+  group_key: string;
+  count: number;
+}
+
+interface GroupUser {
+  group_key: string;
+  user_id: string;
+  display_name: string;
+  joined_at: string;
+}
 
 interface Report {
   id: string;
@@ -41,7 +65,19 @@ interface Stats {
 export default function AdminPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>('reports');
+  const [tab, setTab] = useState<Tab>('overview');
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminChecked, setAdminChecked] = useState(false);
+  const [dailySignups, setDailySignups] = useState<DailySignup[]>([]);
+  const [groupCounts, setGroupCounts] = useState<GroupCount[]>([]);
+  const [groupUsers, setGroupUsers] = useState<GroupUser[]>([]);
+  const [overviewError, setOverviewError] = useState('');
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
+  const [rangeDays, setRangeDays] = useState(7);
+  const [monitor, setMonitor] = useState<MonitorPayload | null>(null);
+  const [monitorError, setMonitorError] = useState('');
+  const [monitorLoading, setMonitorLoading] = useState(false);
 
   // Reports state
   const [reports, setReports] = useState<Report[]>([]);
@@ -56,22 +92,68 @@ export default function AdminPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
 
-  // Access control
+  // Access control: prefer the database helper, fall back to the allowlist
+  // only if the v2 migration has not been applied yet.
   useEffect(() => {
-    if (!authLoading && (!user || user.email !== ADMIN_EMAIL)) {
+    if (authLoading) return;
+    if (!user) {
       router.replace('/welcome');
+      return;
     }
+
+    supabase.rpc('is_app_admin').then(({ data, error }) => {
+      const allowed = error ? isAllowlistedAdminEmail(user.email) : !!data;
+      setIsAdmin(allowed);
+      setAdminChecked(true);
+      if (!allowed) router.replace('/welcome');
+    });
   }, [user, authLoading, router]);
+
+  const loadOverview = async () => {
+    setOverviewLoading(true);
+    setOverviewError('');
+    const { data, error } = await supabase.rpc('get_admin_overview');
+    if (error || !data) {
+      setOverviewError('Admin overview needs the v2 database migration. Existing admin tools still work.');
+      setOverviewLoading(false);
+      return;
+    }
+    const payload = data as {
+      daily_signups?: DailySignup[];
+      group_counts?: GroupCount[];
+      users_by_group?: GroupUser[];
+    };
+    setDailySignups(payload.daily_signups ?? []);
+    setGroupCounts(payload.group_counts ?? []);
+    setGroupUsers(payload.users_by_group ?? []);
+    setOverviewLoading(false);
+  };
 
   // Load data when tab changes
   useEffect(() => {
-    if (!user || user.email !== ADMIN_EMAIL) return;
+    if (!user || !isAdmin) return;
 
-    if (tab === 'reports') loadReports();
+    if (tab === 'overview') loadOverview();
+    else if (tab === 'monitoring') loadMonitoring(rangeDays);
+    else if (tab === 'reports') loadReports();
     else if (tab === 'users') loadUsers();
     else if (tab === 'stats') loadStats();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, user]);
+  }, [tab, user, isAdmin, rangeDays]);
+
+  const loadMonitoring = async (days: number) => {
+    setMonitorLoading(true);
+    setMonitorError('');
+    const { data, error } = await supabase.rpc('get_admin_monitoring', { p_days: days });
+    if (error || !data) {
+      setMonitorError('Monitoring needs schema_v122 and an admin account. Non-admins cannot query this data.');
+      setMonitor(null);
+      setMonitorLoading(false);
+      return;
+    }
+    setMonitor(data as MonitorPayload);
+    setMonitorLoading(false);
+  };
 
   const loadReports = async () => {
     setReportsLoading(true);
@@ -150,15 +232,11 @@ export default function AdminPage() {
     setReports((prev) => prev.map((r) => r.id === reportId ? { ...r, status: 'actioned' } : r));
   };
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center">
-        <div className="text-gray-500 dark:text-slate-400">Loading...</div>
-      </div>
-    );
+  if (authLoading || !adminChecked) {
+    return <PageLoader label="Checking admin access…" />;
   }
 
-  if (!user || user.email !== ADMIN_EMAIL) return null;
+  if (!user || !isAdmin) return null;
 
   const filteredUsers = users.filter((u) =>
     u.display_name?.toLowerCase().includes(userSearch.toLowerCase())
@@ -171,22 +249,22 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 px-4 py-8">
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28">
       <div className="max-w-3xl mx-auto">
         <div className="mb-6 flex items-center gap-3">
           <button
-            onClick={() => router.push('/welcome')}
+            onClick={() => router.push('/settings/')}
             className="text-red-600 dark:text-red-400 font-bold text-lg"
             aria-label="Back"
           >
             ←
           </button>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">🛡️ Admin Dashboard</h1>
+          <h1 className="text-[28px] font-bold tracking-tight text-gray-900 dark:text-slate-100">Admin</h1>
         </div>
 
         {/* Tabs */}
         <div className="flex gap-2 mb-6">
-          {(['reports', 'users', 'stats'] as Tab[]).map((t) => (
+          {(['overview', 'monitoring', 'reports', 'users', 'stats'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -200,6 +278,133 @@ export default function AdminPage() {
             </button>
           ))}
         </div>
+
+        {tab === 'monitoring' && (
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              {[1, 7, 30].map((days) => (
+                <button
+                  key={days}
+                  onClick={() => setRangeDays(days)}
+                  className={`flex-1 min-h-[44px] rounded-xl text-sm font-semibold ${rangeDays === days ? 'bg-red-600 text-white' : 'bg-white border border-gray-200'}`}
+                >
+                  {days === 1 ? 'Today' : `${days} days`}
+                </button>
+              ))}
+            </div>
+            {monitorLoading ? (
+              <p className="text-center text-gray-400 py-8">Loading monitoring...</p>
+            ) : monitorError ? (
+              <p className="text-sm text-amber-700 bg-amber-50 rounded-xl p-4">{monitorError}</p>
+            ) : monitor ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    ['New signups', monitor.period?.signups ?? 0, monitor.totals?.signups ?? 0],
+                    ['Logins', monitor.period?.logins ?? 0, monitor.totals?.logins ?? 0],
+                    ['Account deletions', monitor.period?.deletions ?? 0, monitor.totals?.deletions ?? 0],
+                    ['App installs (first opens)', monitor.period?.first_opens ?? 0, monitor.totals?.first_opens ?? 0],
+                  ].map(([label, period, total]) => (
+                    <div key={String(label)} className="bg-white rounded-xl p-4 border border-gray-100">
+                      <p className="text-xs text-gray-500">{label}</p>
+                      <p className="text-2xl font-bold text-red-600">{period}</p>
+                      <p className="text-xs text-gray-400">Total {total}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-white rounded-xl p-4 border border-gray-100">
+                  <h3 className="text-sm font-semibold mb-3">Daily counts</h3>
+                  {(monitor.daily ?? []).length === 0 ? (
+                    <p className="text-xs text-gray-400">No events in this range.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {(monitor.daily ?? []).map((row) => (
+                        <div key={row.day} className="text-xs text-gray-700 flex justify-between gap-2">
+                          <span>{row.day}</span>
+                          <span>S {row.signups} · L {row.logins} · D {row.deletions} · I {row.first_opens}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="bg-white rounded-xl p-4 border border-gray-100">
+                  <h3 className="text-sm font-semibold mb-3">Users per group</h3>
+                  {(monitor.group_counts ?? []).map((row) => (
+                    <div key={row.group_key} className="flex justify-between text-sm py-1">
+                      <span>{row.group_key}</span>
+                      <span className="font-semibold">{row.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
+        )}
+
+        {tab === 'overview' && (
+          <div className="space-y-4">
+            {overviewLoading ? (
+              <p className="text-center text-gray-400 dark:text-slate-500 py-8">Loading overview...</p>
+            ) : overviewError ? (
+              <p className="text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded-xl p-4">{overviewError}</p>
+            ) : (
+              <>
+                <div className="bg-white dark:bg-slate-800 rounded-xl p-4 shadow-sm border border-gray-100 dark:border-slate-700">
+                  <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-200 mb-3">Daily signups</h3>
+                  {dailySignups.length === 0 ? (
+                    <p className="text-xs text-gray-400">No signup data yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {dailySignups.map((row) => (
+                        <div key={row.day} className="flex items-center gap-3">
+                          <span className="text-xs text-gray-500 w-24">{row.day}</span>
+                          <div className="flex-1 h-2 bg-gray-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-red-500"
+                              style={{ width: `${Math.min(100, row.count * 12)}%` }}
+                            />
+                          </div>
+                          <span className="text-sm font-semibold w-8 text-right">{row.count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white dark:bg-slate-800 rounded-xl p-4 shadow-sm border border-gray-100 dark:border-slate-700">
+                  <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-200 mb-3">Users per group</h3>
+                  {groupCounts.length === 0 ? (
+                    <p className="text-xs text-gray-400">No group memberships yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {groupCounts.map((row) => (
+                        <button
+                          key={row.group_key}
+                          onClick={() => setSelectedGroup(selectedGroup === row.group_key ? null : row.group_key)}
+                          className="w-full flex items-center justify-between text-left rounded-lg px-3 py-2 bg-gray-50 dark:bg-slate-700/50"
+                        >
+                          <span className="text-sm text-gray-800 dark:text-slate-100">{row.group_key}</span>
+                          <span className="text-sm font-semibold">{row.count}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {selectedGroup && (
+                    <div className="mt-3 border-t border-gray-100 dark:border-slate-700 pt-3 space-y-1">
+                      {groupUsers
+                        .filter((userRow) => userRow.group_key === selectedGroup)
+                        .map((userRow) => (
+                          <p key={`${userRow.group_key}-${userRow.user_id}`} className="text-xs text-gray-600 dark:text-slate-300">
+                            {userRow.display_name}
+                          </p>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Reports Tab */}
         {tab === 'reports' && (

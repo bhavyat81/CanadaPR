@@ -36,14 +36,14 @@ export default function Home() {
         </div>
       )}
       {/* Hero Section */}
-      <section className="relative bg-gradient-to-br from-red-600 via-red-700 to-red-900 text-white py-24 px-4 overflow-hidden">
+      <section className="relative bg-gradient-to-br from-red-700 via-red-600 to-red-500 text-white py-24 px-4 overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(255,255,255,0.08)_0%,_transparent_60%)]" />
         <div className="max-w-4xl mx-auto text-center relative z-10">
           <div className="flex justify-center mb-8">
-            <Image src="/logo.png" alt="Canada PR Chat" width={144} height={144} className="shadow-2xl" />
+            <Image src="/logo.png" alt="Canada Chat" width={144} height={144} className="shadow-2xl rounded-3xl" />
           </div>
           <h1 className="text-4xl md:text-5xl font-bold mb-6">
-            Canada PR Chat
+            Canada Chat
           </h1>
           <p className="text-xl md:text-2xl text-red-100 mb-8 max-w-2xl mx-auto">
             Connect with fellow Canada Permanent Residence applicants who applied in the same month as you
@@ -70,7 +70,7 @@ export default function Home() {
       <section className="py-20 px-4 dark:bg-slate-900">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-3xl font-bold text-center text-gray-800 dark:text-slate-100 mb-12">
-            Why Canada PR Chat?
+            Why Canada Chat?
           </h2>
           <div className="grid md:grid-cols-3 gap-8">
             {[
@@ -131,7 +131,7 @@ export default function Home() {
       {/* Legal Disclaimer Footer */}
       <footer className="bg-gray-50 dark:bg-slate-900 border-t border-gray-200 dark:border-slate-700 py-6 px-4 text-center">
         <p className="text-xs text-gray-400 dark:text-slate-500 max-w-2xl mx-auto">
-          CanadaPR Chat is a community platform and is not affiliated with IRCC or any government body. This is not immigration advice.
+          Canada Chat is a community platform and is not affiliated with IRCC or any government body. This is not immigration advice.
         </p>
         <div className="flex justify-center gap-4 mt-3">
           <Link href="/privacy" className="text-xs text-gray-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 transition-colors">

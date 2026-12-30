@@ -5,6 +5,8 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --canada-red: #eb2d37;
+  --canada-red-strong: #d42630;
 }
 
 .dark {
@@ -13,9 +15,9 @@
 }
 
 html {
-  background-color: #ffffff;
+  background-color: #f4f6f6;
   color: #171717;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
 }
 
 html.dark {
@@ -53,4 +55,14 @@ body {
 
 .page-fade-in {
   animation: fadeIn 0.3s ease-out both;
+}
+
+.chat-wallpaper {
+  background-color: #f7f4f2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpath fill='%23d42630' fill-opacity='0.06' d='M36 10l3 8 8-2-4 7 9 2-7 5 6 7-9-2 1 8-7-4-7 4 1-8-9 2 6-7-7-5 9-2-4-7 8 2z'/%3E%3C/svg%3E");
+}
+
+html.dark .chat-wallpaper {
+  background-color: #0f172a;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cpath fill='%23f8fafc' fill-opacity='0.05' d='M36 10l3 8 8-2-4 7 9 2-7 5 6 7-9-2 1 8-7-4-7 4 1-8-9 2 6-7-7-5 9-2-4-7 8 2z'/%3E%3C/svg%3E");
 }

@@ -1,58 +1,70 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Bell, Calculator, Megaphone, Search, Settings, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import { initPushNotifications } from '@/lib/pushNotifications';
-import { hapticLight } from '@/lib/haptics';
+import { getCategoryLabel } from '@/lib/categories';
+import { formatMonth } from '@/lib/months';
+import { DISCLAIMER_TEXT } from '@/lib/disclaimer';
+import GroupAvatar from '@/components/GroupAvatar';
+import { chatHref } from '@/lib/navigation';
+import { resolvePrimaryGroupKey } from '@/lib/primaryGroup';
+import { loadHiddenGroups, saveHiddenGroups } from '@/lib/homeGroups';
 
-const HOW_TO_STEPS = [
-  {
-    title: '1. Set Up Your Profile',
-    body: 'Go to "Update My Profile" → set your display name, PR application month, PR category, and fill in your journey milestones as they happen.',
-  },
-  {
-    title: '2. Journey Step Abbreviations',
-    items: [
-      { abbr: 'Filed PR Application', desc: 'Date you submitted your PR application' },
-      { abbr: 'Waiting AOR', desc: 'Period waiting for Acknowledgement of Receipt' },
-      { abbr: 'Received AOR', desc: 'Date you received your AOR' },
-      { abbr: 'AOR', desc: 'Acknowledgement of Receipt' },
-      { abbr: 'BIL', desc: 'Biometrics Instruction Letter' },
-      { abbr: 'ADR', desc: 'Additional Document Request' },
-      { abbr: 'PVO', desc: 'Primary Visa Office (Inland)' },
-      { abbr: 'SVO', desc: 'Secondary Visa Office (Inland)' },
-      { abbr: 'PAL', desc: 'Pre Arrival Letter' },
-      { abbr: 'PPR', desc: 'Passport Request' },
-      { abbr: 'ECOPR', desc: 'Electronic Confirmation of Permanent Residence' },
-      { abbr: 'P1', desc: 'Portal 1 (first IRCC portal update)' },
-      { abbr: 'P2', desc: 'Portal 2 (second IRCC portal update)' },
-    ],
-  },
-  {
-    title: '3. Join Chat Groups',
-    body: 'Go to "Chat Groups" → pick your PR category → join your application month\'s group to chat with others at the same stage.',
-  },
-  {
-    title: '4. View Member Progress',
-    body: 'In any chat group, tap on a member\'s username to see their current PR journey steps and dates.',
-  },
-  {
-    title: '5. Group Journey Tracker',
-    body: 'Use "Group Journey Tracker" from the home page to see a merged table of all members in your PR month group showing each person\'s journey step dates and day counts between steps.',
-  },
-];
+interface JoinedGroup {
+  group_key: string;
+  latest?: string;
+}
+
+interface NotificationRow {
+  id: string;
+  group_key: string | null;
+  title: string;
+  body: string | null;
+  created_at: string;
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28">
+      <div className="max-w-md mx-auto space-y-4 animate-pulse">
+        <div className="h-44 bg-[#B3121C]/20 rounded-2xl" />
+        <div className="grid grid-cols-4 gap-2">
+          <div className="h-24 bg-white rounded-2xl" />
+          <div className="h-24 bg-white rounded-2xl" />
+          <div className="h-24 bg-white rounded-2xl" />
+          <div className="h-24 bg-white rounded-2xl" />
+        </div>
+        <div className="h-36 bg-white rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
+function formatNoteDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
 export default function WelcomePage() {
   const { user, loading: authLoading, error: authError } = useAuth();
   const router = useRouter();
   const [displayName, setDisplayName] = useState('');
   const [profileError, setProfileError] = useState<string | null>(null);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
-  const [shareToast, setShareToast] = useState(false);
+  const [groups, setGroups] = useState<JoinedGroup[]>([]);
+  const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const [unread, setUnread] = useState<Record<string, number>>({});
+  const [memberCount, setMemberCount] = useState<number | null>(null);
+  const [primaryKey, setPrimaryKey] = useState<string | null>(null);
+  const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
+  const [confirmHideAll, setConfirmHideAll] = useState(false);
+  const [undoHidden, setUndoHidden] = useState<string[] | null>(null);
+  const [cardMenu, setCardMenu] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const pushInitRef = useRef(false);
 
   useEffect(() => {
@@ -64,7 +76,7 @@ export default function WelcomePage() {
   useEffect(() => {
     if (!user) return;
 
-    const loadProfile = async () => {
+    const loadHome = async () => {
       try {
         const { data: profile, error } = await supabase
           .from('profiles')
@@ -73,243 +85,422 @@ export default function WelcomePage() {
           .single();
 
         if (error) {
-          // PGRST116 = no rows found = new user without a profile
           if (error.code === 'PGRST116') {
-            router.push('/profile');
+            router.push('/onboarding');
             return;
           }
-          console.error('Profile load error:', error);
           setProfileError('Failed to load profile. Please try again.');
           return;
         }
 
-        if (!profile || !profile.display_name) {
-          // Profile exists but display_name is not set — send to profile setup
-          router.push('/profile');
+        if (!profile?.display_name) {
+          router.push('/onboarding');
           return;
         }
 
         setDisplayName(profile.display_name);
-        // Initialize push notifications only once
+
+        const [{ data: memberships }, { data: notes }] = await Promise.all([
+          supabase.from('group_members').select('group_key, joined_at').eq('user_id', user.id),
+          supabase
+            .from('user_notifications')
+            .select('id, group_key, title, body, created_at')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(8),
+        ]);
+
+        const joined = (memberships as Array<JoinedGroup & { joined_at?: string }>) ?? [];
+        const profilePrimary = await supabase.from('profiles').select('primary_group_key').eq('id', user.id).maybeSingle();
+        const primaryKey = resolvePrimaryGroupKey(profilePrimary.data?.primary_group_key, joined);
+        const latestByGroup: Record<string, string> = {};
+        ((notes as NotificationRow[]) ?? []).forEach((note) => {
+          if (note.group_key && !latestByGroup[note.group_key]) {
+            latestByGroup[note.group_key] = note.body || note.title;
+          }
+        });
+
+        const ordered = [...joined].sort((a, b) => {
+          if (a.group_key === primaryKey) return -1;
+          if (b.group_key === primaryKey) return 1;
+          return 0;
+        });
+        setGroups(ordered.map((group) => ({ ...group, latest: latestByGroup[group.group_key] })));
+        setPrimaryKey(primaryKey);
+        setHiddenKeys(await loadHiddenGroups(user.id));
+        setNotifications((notes as NotificationRow[]) ?? []);
+
+        if (primaryKey) {
+          const { count } = await supabase
+            .from('group_members')
+            .select('user_id', { count: 'exact', head: true })
+            .eq('group_key', primaryKey);
+          setMemberCount(count ?? null);
+        }
+
+        const unreadResult = await supabase.rpc('get_unread_counts');
+        if (!unreadResult.error && Array.isArray(unreadResult.data)) {
+          const next: Record<string, number> = {};
+          (unreadResult.data as Array<{ group_key: string; unread: number }>).forEach((row) => {
+            next[row.group_key] = row.unread;
+          });
+          setUnread(next);
+        }
+        setReady(true);
+
         if (!pushInitRef.current) {
           pushInitRef.current = true;
           initPushNotifications(user.id);
         }
       } catch (err) {
-        console.error('Profile load failed:', err);
+        console.error('Home load failed:', err);
         setProfileError('Failed to load profile. Please try again.');
       }
     };
 
-    loadProfile();
+    loadHome();
   }, [user, router]);
 
-  const handleDeleteAccount = async () => {
+  const openGroup = (groupKey: string) => {
+    const colon = groupKey.indexOf(':');
+    if (colon === -1) {
+      router.push('/groups');
+      return;
+    }
+    router.push(chatHref(groupKey.slice(0, colon), groupKey.slice(colon + 1)));
+  };
+
+  const groupLabel = (groupKey: string) => {
+    const colon = groupKey.indexOf(':');
+    const category = colon === -1 ? groupKey : groupKey.slice(0, colon);
+    const month = colon === -1 ? '' : groupKey.slice(colon + 1);
+    return `${getCategoryLabel(category)}${month ? ` · ${formatMonth(month)}` : ''}`;
+  };
+
+  if (authError || profileError) {
+    return (
+      <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 flex items-center justify-center px-4">
+        <div className="text-center max-w-sm">
+          <p className="text-red-600 font-semibold mb-2">{authError ? 'Connection Error' : 'Profile Error'}</p>
+          <p className="text-gray-500 text-sm mb-4">{authError || profileError}</p>
+          <button onClick={() => window.location.reload()} className="min-h-[44px] bg-red-600 text-white px-6 rounded-full font-semibold">
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (authLoading || !ready || !displayName) {
+    return <HomeSkeleton />;
+  }
+
+  const primary = groups.find((group) => group.group_key === primaryKey) ?? groups[0];
+  const latestNote = notifications[0];
+  const visibleGroups = groups.filter((group) => !hiddenKeys.includes(group.group_key));
+
+  const persistHidden = async (next: string[], previous: string[]) => {
     if (!user) return;
-    setDeleting(true);
-    try {
-      await supabase.rpc('delete_user');
-      await supabase.auth.signOut();
-      router.push('/');
-    } catch (err) {
-      console.error('Failed to delete account:', err);
-      setDeleting(false);
-      setShowDeleteModal(false);
-      alert('Failed to delete account. Please try again or contact support.');
-    }
+    setHiddenKeys(next);
+    setUndoHidden(previous);
+    await saveHiddenGroups(user.id, next);
   };
-
-  if (authError) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center px-4">
-        <div className="text-center max-w-sm">
-          <p className="text-red-600 dark:text-red-400 font-semibold mb-2">Connection Error</p>
-          <p className="text-gray-500 dark:text-slate-400 text-sm mb-4">{authError}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="bg-red-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-red-700 transition-colors"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (profileError) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center px-4">
-        <div className="text-center max-w-sm">
-          <p className="text-red-600 dark:text-red-400 font-semibold mb-2">Profile Error</p>
-          <p className="text-gray-500 dark:text-slate-400 text-sm mb-4">{profileError}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="bg-red-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-red-700 transition-colors"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (authLoading || !displayName) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center">
-        <div className="text-gray-500 dark:text-slate-400">Loading...</div>
-      </div>
-    );
-  }
-
-  const handleShare = async () => {
-    hapticLight();
-    const shareUrl = 'https://apps.apple.com/ca/app/canadapr/id6760606035';
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Canada PR Chat',
-          text: 'Connect with fellow Canada PR applicants!',
-          url: shareUrl,
-        });
-        return;
-      } catch {
-        // User cancelled or share failed — fall through to clipboard
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-    } catch {
-      // clipboard not available
-    }
-    setShareToast(true);
-    setTimeout(() => setShareToast(false), 2500);
-  };
-
-  const dashboardCards = [
-    { emoji: '👤', label: 'Update My Profile', href: '/profile' },
-    { emoji: '💬', label: 'Chat Groups', href: '/groups' },
-    { emoji: '📊', label: 'Express Entry Draws', href: '/draws' },
-    { emoji: '📈', label: 'CRS Score Calculator', href: '/calculator' },
-    { emoji: '🔒', label: 'My Vault', href: '/vault' },
-    { emoji: '📊', label: 'Group Journey Tracker', href: '/tracker' },
-  ];
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 px-4 py-8 page-fade-in">
-      <div className="w-full max-w-md mx-auto space-y-4">
-        {/* Welcome Header */}
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">
-            Welcome back, {displayName}! 🇨🇦
-          </h1>
-        </div>
-
-        {/* Dashboard Cards */}
-        <div className="space-y-3">
-          {dashboardCards.map((card) => (
-            <button
-              key={card.href}
-              onClick={() => router.push(card.href)}
-              className="w-full flex items-center gap-4 bg-white dark:bg-slate-800 rounded-xl px-4 py-4 border-l-4 border-red-500 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all text-left"
-            >
-              <span className="text-2xl">{card.emoji}</span>
-              <span className="flex-1 font-semibold text-gray-800 dark:text-slate-100">{card.label}</span>
-              <span className="text-gray-400 dark:text-slate-500 text-lg">→</span>
-            </button>
-          ))}
-          {/* Share App Card */}
-          <button
-            onClick={handleShare}
-            className="w-full flex items-center gap-4 bg-white dark:bg-slate-800 rounded-xl px-4 py-4 border-l-4 border-green-500 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all text-left"
-          >
-            <span className="text-2xl">📲</span>
-            <span className="flex-1 font-semibold text-gray-800 dark:text-slate-100">Share App</span>
-            <span className="text-gray-400 dark:text-slate-500 text-lg">↗</span>
-          </button>
-        </div>
-
-        {/* How to Use This App */}
-        <div className="mt-2">
-          <button
-            onClick={() => setShowGuide((v) => !v)}
-            className="w-full flex items-center gap-4 bg-white dark:bg-slate-800 rounded-xl px-4 py-4 border-l-4 border-blue-500 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all text-left"
-          >
-            <span className="text-2xl">📖</span>
-            <span className="flex-1 font-semibold text-gray-800 dark:text-slate-100">How to Use This App</span>
-            <span className="text-gray-400 dark:text-slate-500 text-lg">{showGuide ? '▲' : '▼'}</span>
-          </button>
-
-          {showGuide && (
-            <div className="bg-white dark:bg-slate-800 rounded-b-xl border border-t-0 border-gray-200 dark:border-slate-700 px-4 pb-5 pt-4 space-y-4 text-sm text-gray-700 dark:text-slate-300">
-              {HOW_TO_STEPS.map((step) => (
-                <div key={step.title}>
-                  <p className="font-semibold text-gray-800 dark:text-slate-100 mb-1">{step.title}</p>
-                  {'body' in step && step.body && (
-                    <p className="text-gray-600 dark:text-slate-400">{step.body}</p>
-                  )}
-                  {'items' in step && step.items && (
-                    <ul className="space-y-1 mt-1">
-                      {step.items.map((item) => (
-                        <li key={item.abbr} className="flex gap-2">
-                          <span className="font-medium text-gray-800 dark:text-slate-200 shrink-0">{item.abbr}</span>
-                          <span className="text-gray-500 dark:text-slate-400">— {item.desc}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Danger Zone */}
-        <div className="mt-8 pt-6">
-          <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-slate-500 mb-3 px-1">
-            ⚠️ Danger Zone
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
+      <div className="w-full max-w-md mx-auto space-y-5">
+        <section className="rounded-2xl bg-[#B3121C] text-white p-5 shadow-sm">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-white/70">
+            {primary ? '★ PRIMARY GROUP' : 'LATEST IN YOUR GROUP'}
           </p>
-          <button
-            onClick={() => setShowDeleteModal(true)}
-            className="w-full flex items-center gap-4 bg-white dark:bg-slate-800 rounded-xl px-4 py-4 border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all text-left"
-          >
-            <span className="text-2xl">🗑️</span>
-            <span className="flex-1 font-semibold">Delete Account</span>
-          </button>
-        </div>
-      </div>
+          {primary ? (
+            <>
+              <p className="text-[40px] leading-none font-bold mt-3">{memberCount ?? '—'}</p>
+              <div className="w-10 h-0.5 bg-[#EB2D37] mt-3" />
+              <p className="text-[16px] font-semibold mt-3">{groupLabel(primary.group_key)}</p>
+              <p className="text-[14px] text-white/75 mt-1">
+                {memberCount === 1 ? 'member in this group' : 'members in this group'}
+              </p>
+              {primary.latest && <p className="text-[14px] text-white/80 mt-2 line-clamp-2">{primary.latest}</p>}
+            </>
+          ) : (
+            <>
+              <p className="text-[28px] leading-tight font-bold mt-3">Hello, {displayName}</p>
+              <div className="w-10 h-0.5 bg-[#EB2D37] mt-3" />
+              <p className="text-[14px] text-white/80 mt-3">Join your application-month group to share updates with people on the same timeline.</p>
+            </>
+          )}
+          {latestNote && !primary?.latest && (
+            <p className="text-[14px] text-white/80 mt-2 line-clamp-2">{latestNote.title}</p>
+          )}
+          <div className="border-t border-white/15 mt-4 pt-4">
+            <button
+              onClick={() => (primary ? openGroup(primary.group_key) : router.push('/groups'))}
+              className="w-full min-h-[48px] rounded-full bg-white text-[#B3121C] font-semibold"
+            >
+              {primary ? 'Open chat' : 'Find my group'}
+            </button>
+          </div>
+        </section>
 
-      {/* Share toast */}
-      {shareToast && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-gray-800 dark:bg-slate-700 text-white text-sm px-5 py-2.5 rounded-full shadow-lg z-50 animate-fade-in">
-          🔗 Link copied!
-        </div>
-      )}
-
-      {/* Delete Account Confirmation Modal */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl">
-            <h2 className="text-xl font-bold text-gray-800 dark:text-slate-100 mb-2">Delete Account</h2>
-            <p className="text-gray-600 dark:text-slate-400 mb-6 text-sm">
-              Are you sure you want to delete your account? This action cannot be undone.
-            </p>
-            <div className="flex gap-3">
+        <section className="grid grid-cols-4 gap-2">
+          {[
+            { label: 'My groups', icon: Users, href: '/groups' },
+            { label: 'Find my stream', icon: Search, href: '/profile' },
+            { label: 'CRS calculator', icon: Calculator, href: '/calculator' },
+            { label: 'How to use', icon: Search, href: '/help' },
+          ].map((tile) => {
+            const Icon = tile.icon;
+            return (
               <button
-                onClick={() => setShowDeleteModal(false)}
-                disabled={deleting}
-                className="flex-1 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-200 py-3 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+                key={tile.label}
+                onClick={() => router.push(tile.href)}
+                className="bg-white dark:bg-slate-800 rounded-2xl border border-black/[0.04] shadow-sm px-1.5 py-3 min-h-[96px] flex flex-col items-center text-center"
               >
-                Cancel
+                <span className="w-10 h-10 rounded-full bg-red-50 text-red-600 inline-flex items-center justify-center">
+                  <Icon className="w-5 h-5" strokeWidth={1.8} />
+                </span>
+                <span className="mt-2 text-[11px] leading-tight font-semibold text-gray-800 dark:text-slate-100">{tile.label}</span>
               </button>
-              <button
-                onClick={handleDeleteAccount}
-                disabled={deleting}
-                className="flex-1 bg-red-600 text-white py-3 rounded-xl font-semibold hover:bg-red-700 transition-colors disabled:opacity-50"
-              >
-                {deleting ? 'Deleting...' : 'Delete'}
+            );
+          })}
+        </section>
+
+        <button
+          onClick={() => router.push('/journey')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl border border-black/[0.04] shadow-sm p-4 text-left"
+        >
+          <span className="text-[12px] font-semibold tracking-[0.12em] text-gray-400">GUIDE</span>
+          <span className="block text-[18px] font-bold text-gray-900 dark:text-slate-100 mt-1">Your PR journey explained</span>
+          <span className="block text-[14px] text-gray-500 mt-1">See each stage, what it means, and the milestone you can mark.</span>
+        </button>
+
+        <section>
+          <div className="flex items-center justify-between mb-2 px-1">
+            <h2 className="text-[21px] font-bold text-gray-900 dark:text-slate-100">Tools</h2>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { title: 'Draws', body: 'Latest Express Entry invitation rounds.', href: '/draws', icon: Bell },
+              { title: 'CRS calculator', body: 'Estimate your score with the IRCC grid.', href: '/calculator', icon: Calculator },
+              { title: 'Tracker', body: 'Follow the steps in your application.', href: '/tracker', icon: Search },
+              { title: 'Vault', body: 'Keep your document checklist in one place.', href: '/vault', icon: Settings },
+            ].map((card) => {
+              const Icon = card.icon;
+              return (
+                <button
+                  key={card.title}
+                  onClick={() => router.push(card.href)}
+                  className="bg-white dark:bg-slate-800 rounded-2xl border border-black/[0.04] shadow-sm p-4 text-left min-h-[132px]"
+                >
+                  <span className="w-10 h-10 rounded-xl bg-red-50 text-red-600 inline-flex items-center justify-center">
+                    <Icon className="w-5 h-5" strokeWidth={1.8} />
+                  </span>
+                  <span className="block text-[16px] font-bold text-gray-900 dark:text-slate-100 mt-3">{card.title}</span>
+                  <span className="block text-[13px] text-gray-500 mt-1 leading-snug">{card.body}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section>
+          <div className="flex items-center justify-between mb-2 px-1">
+            <h2 className="text-[21px] font-bold text-gray-900 dark:text-slate-100">Your groups</h2>
+            <div className="flex items-center gap-2">
+              <button onClick={() => router.push('/groups')} className="min-h-[44px] text-[15px] text-red-600 font-semibold">
+                See all
+              </button>
+              <button onClick={() => setConfirmHideAll(true)} className="min-h-[44px] text-[14px] font-semibold text-gray-600 dark:text-slate-300">
+                Remove all from Home
               </button>
             </div>
           </div>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-black/[0.04] shadow-sm">
+            {groups.length === 0 ? (
+              <div className="px-4 py-5">
+                <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100">No groups yet</p>
+                <p className="text-[14px] text-gray-500 mt-1">Join your application month to start sharing updates.</p>
+              </div>
+            ) : visibleGroups.length === 0 ? (
+              <div className="px-4 py-5">
+                <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100">No groups on Home</p>
+                <p className="text-[14px] text-gray-500 mt-1">Your memberships are unchanged. Open Groups to find them again.</p>
+              </div>
+            ) : (
+              visibleGroups.map((group, index) => {
+                const colon = group.group_key.indexOf(':');
+                const category = colon === -1 ? group.group_key : group.group_key.slice(0, colon);
+                const month = colon === -1 ? '' : group.group_key.slice(colon + 1);
+                return (
+                  <div key={group.group_key} className={index > 0 ? 'border-t border-gray-100 dark:border-slate-700' : ''}>
+                  <button
+                    onClick={() => openGroup(group.group_key)}
+                    onTouchStart={(event) => {
+                      (event.currentTarget as HTMLButtonElement).dataset.x = String(event.touches[0].clientX);
+                    }}
+                    onTouchEnd={(event) => {
+                      const start = Number((event.currentTarget as HTMLButtonElement).dataset.x || '0');
+                      if (start - event.changedTouches[0].clientX > 70) {
+                        persistHidden([...hiddenKeys, group.group_key], hiddenKeys);
+                      }
+                    }}
+                    className="w-full text-left px-4 py-3 min-h-[68px] flex items-center gap-3"
+                  >
+                    <span className="rounded-full border border-red-100 p-0.5">
+                      <GroupAvatar category={category} size={40} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100 truncate">
+                        {group.group_key === primaryKey ? '★ ' : ''}{getCategoryLabel(category)}{month ? ` · ${formatMonth(month)}` : ''}
+                      </p>
+                      <p className="text-[14px] text-gray-500 truncate">
+                        {group.latest || (month ? formatMonth(month) : group.group_key)}
+                      </p>
+                    </div>
+                    {(unread[group.group_key] ?? 0) > 0 && (
+                      <span className="min-w-[22px] h-[22px] px-1 rounded-full bg-red-600 text-white text-[11px] font-semibold flex items-center justify-center">
+                        {unread[group.group_key]}
+                      </span>
+                    )}
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setCardMenu(cardMenu === group.group_key ? null : group.group_key);
+                      }}
+                      className="min-h-[44px] min-w-[32px] text-gray-400"
+                      aria-label="Group actions"
+                    >
+                      ⋮
+                    </span>
+                  </button>
+                  {cardMenu === group.group_key && (
+                    <div className="px-4 pb-3 flex gap-2">
+                      <button
+                        onClick={() => {
+                          setCardMenu(null);
+                          persistHidden([...hiddenKeys, group.group_key], hiddenKeys);
+                        }}
+                        className="min-h-[40px] px-3 rounded-full bg-gray-100 dark:bg-slate-700 text-[13px] font-semibold"
+                      >
+                        Remove from Home
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!user) return;
+                          setPrimaryKey(group.group_key);
+                          setCardMenu(null);
+                          await supabase.from('profiles').update({ primary_group_key: group.group_key }).eq('id', user.id);
+                        }}
+                        className="min-h-[40px] px-3 rounded-full bg-red-50 text-red-700 text-[13px] font-semibold"
+                      >
+                        Set as primary
+                      </button>
+                    </div>
+                  )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        <section>
+          <div className="flex items-center justify-between mb-2 px-1">
+            <h2 className="text-[21px] font-bold text-gray-900 dark:text-slate-100">Latest updates</h2>
+            <button onClick={() => router.push('/updates')} className="min-h-[44px] text-[15px] text-red-600 font-semibold">
+              See all
+            </button>
+          </div>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-black/[0.04] shadow-sm">
+            {notifications.length === 0 ? (
+              <div className="px-4 py-5">
+                <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100">No updates yet</p>
+                <p className="text-[14px] text-gray-500 mt-1">Turn on notifications in Settings to collect group activity.</p>
+              </div>
+            ) : (
+              notifications.slice(0, 4).map((note, index) => {
+                const category = note.group_key?.split(':')[0] ?? '';
+                return (
+                  <button
+                    key={note.id}
+                    onClick={() => note.group_key && openGroup(note.group_key)}
+                    className={`w-full text-left px-4 py-3 min-h-[68px] flex items-center gap-3 ${index > 0 ? 'border-t border-gray-100' : ''}`}
+                  >
+                    {category ? <GroupAvatar category={category} size={44} /> : <span className="w-11 h-11 rounded-full bg-red-50" />}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100 line-clamp-2">{note.title}</p>
+                      <p className="text-[13px] text-gray-500 mt-0.5">{formatNoteDate(note.created_at)}</p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        <a
+          href="mailto:bhavyat81@gmail.com?subject=Advertising%20on%20Canada%20Chat"
+          className="block rounded-2xl border border-dashed border-gray-300 dark:border-slate-600 bg-white/70 dark:bg-slate-800/80 px-4 py-4"
+        >
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-gray-400">
+            <Megaphone className="w-3.5 h-3.5" strokeWidth={1.8} />
+            AD SLOT
+          </span>
+          <span className="mt-2 flex items-start gap-3">
+            <span className="w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-200 inline-flex items-center justify-center flex-shrink-0">
+              <Megaphone className="w-5 h-5" strokeWidth={1.8} />
+            </span>
+            <span>
+              <span className="block text-[16px] font-semibold text-gray-900 dark:text-slate-100">Get your ad here</span>
+              <span className="block text-[13px] text-gray-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                Reach thousands of Canada PR applicants. Contact bhavyat81@gmail.com for the opportunity.
+              </span>
+            </span>
+          </span>
+        </a>
+
+        <p className="text-[12px] leading-relaxed text-gray-400 text-center px-3 pb-2">{DISCLAIMER_TEXT}</p>
+      </div>
+
+      {confirmHideAll && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 w-full max-w-sm">
+            <h2 className="text-[18px] font-bold">Remove all from Home?</h2>
+            <p className="text-[14px] text-gray-500 mt-2">This only hides the list on Home. You stay in every group, and chats remain available from Groups.</p>
+            <div className="flex gap-3 mt-4">
+              <button onClick={() => setConfirmHideAll(false)} className="flex-1 min-h-[44px] rounded-full bg-gray-100 dark:bg-slate-700 font-semibold">Cancel</button>
+              <button
+                onClick={() => {
+                  setConfirmHideAll(false);
+                  persistHidden(groups.map((group) => group.group_key), hiddenKeys);
+                }}
+                className="flex-1 min-h-[44px] rounded-full bg-red-600 text-white font-semibold"
+              >
+                Remove all from Home
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {undoHidden && (
+        <div className="fixed left-4 right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 bg-gray-900 text-white rounded-2xl px-4 py-3 flex items-center justify-between">
+          <span className="text-[14px]">Removed from Home</span>
+          <button
+            onClick={async () => {
+              if (!user) return;
+              const restore = undoHidden;
+              setUndoHidden(null);
+              setHiddenKeys(restore);
+              await saveHiddenGroups(user.id, restore);
+            }}
+            className="min-h-[40px] font-semibold text-red-300"
+          >
+            Undo
+          </button>
         </div>
       )}
     </div>

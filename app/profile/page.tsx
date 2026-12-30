@@ -5,8 +5,10 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import { generateMonths } from '@/lib/months';
-import { PR_CATEGORIES, JOURNEY_STEPS, JOURNEY_STEP_EMOJIS, VISA_OFFICE_STEPS, VISA_OFFICES, formatStepDate, daysSince } from '@/lib/categories';
+import { JOURNEY_STEPS, JOURNEY_STEP_EMOJIS, VISA_OFFICE_STEPS, VISA_OFFICES, formatStepDate, daysSince } from '@/lib/categories';
 import { hapticSuccess, hapticError } from '@/lib/haptics';
+import StreamBrowser from '@/components/StreamBrowser';
+import { getCategoryLabel } from '@/lib/categories';
 
 const PR_MONTHS = generateMonths();
 
@@ -18,6 +20,7 @@ export default function ProfilePage() {
   const [prMonth, setPrMonth] = useState('');
   const [prStream, setPrStream] = useState('');
   const [prCategory, setPrCategory] = useState('');
+  const [pickingStream, setPickingStream] = useState(false);
   const [stepDates, setStepDates] = useState<Record<string, string>>({});
   const [activeStep, setActiveStep] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -238,17 +241,27 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">PR Category</label>
-            <select
-              value={prCategory}
-              onChange={(e) => setPrCategory(e.target.value)}
-              className="w-full border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-3 text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
-            >
-              <option value="">Select your PR category</option>
-              {PR_CATEGORIES.map((cat) => (
-                <option key={cat.value} value={cat.value}>{cat.label}</option>
-              ))}
-            </select>
+            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Find my stream</label>
+            {pickingStream ? (
+              <StreamBrowser
+                userCategory={prCategory}
+                onSelectStream={(choice) => {
+                  setPrCategory(choice.category);
+                  setPickingStream(false);
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPickingStream(true)}
+                className="w-full min-h-[52px] rounded-2xl border border-gray-200 bg-white px-4 text-left"
+              >
+                <span className="block text-[16px] font-semibold text-gray-900">
+                  {prCategory ? getCategoryLabel(prCategory) : 'Choose Express Entry, Non-Express Entry, or Others'}
+                </span>
+                <span className="block text-[13px] text-gray-500">Tap to change your stream</span>
+              </button>
+            )}
           </div>
 
           {/* Journey Step Dates */}

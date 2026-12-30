@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Canada Chat">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F03A43"/>
+      <stop offset="0.5" stop-color="#EB2D37"/>
+      <stop offset="1" stop-color="#D42630"/>
+    </linearGradient>
+    <filter id="cShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#7A1218" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed square. iOS applies the rounded mask. No transparency. -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <g filter="url(#cShadow)">
+    <!-- Chat-bubble tail joined to the bottom-left of the C -->
+    <path fill="#FFFFFF" d="
+      M 352 708
+      C 330 742 300 792 274 856
+      C 262 884 292 902 312 880
+      C 348 840 386 800 424 768
+      C 400 752 376 732 352 708
+      Z"/>
+    <!-- Bold white C with rounded terminals -->
+    <path d="M 708 318
+             A 248 248 0 1 0 708 706"
+          fill="none"
+          stroke="#FFFFFF"
+          stroke-width="108"
+          stroke-linecap="round"/>
+  </g>
+
+  <!-- White maple leaf so it stays visible on the red field -->
+  <g transform="translate(678 508) scale(0.054)">
+    <path fill="#FFFFFF" d="m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z"/>
+  </g>
+</svg>

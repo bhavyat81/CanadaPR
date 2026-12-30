@@ -1,349 +1,449 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { fetchWithFallback } from '@/lib/fetchWithFallback';
+import { calculateCRS, CRS_DISCLAIMER } from '@/lib/crs/score';
+import { emptyScores, profileToClb, TEST_OPTIONS } from '@/lib/crs/language';
+import {
+  EDUCATION_OPTIONS,
+  type AbilityScores,
+  type CRSInput,
+  type CanadianEducation,
+  type CanadianWorkYears,
+  type EducationLevel,
+  type ForeignWorkYears,
+  type HighWageLevel,
+  type JobOfferLevel,
+  type LanguageProfile,
+  type LanguageTest,
+  type OfficialLanguage,
+} from '@/lib/crs/types';
 
-// ─── CRS Scoring Tables ───────────────────────────────────────────────────────
+const STEPS = ['Status', 'Profile', 'Language', 'Work', 'Extras', 'Result'];
 
-// Age points (no spouse)
-const AGE_POINTS_NO_SPOUSE: Record<string, number> = {
-  'under18': 0, '18': 99, '19': 105, '20': 110, '21': 110, '22': 119, '23': 123,
-  '24': 128, '25': 133, '26': 138, '27': 138, '28': 133, '29': 128, '30': 119,
-  '31': 114, '32': 109, '33': 104, '34': 99, '35': 94, '36': 89, '37': 84,
-  '38': 79, '39': 74, '40': 69, '41': 64, '42': 59, '43': 54, '44': 50,
-  '45plus': 0,
-};
+const AGE_OPTIONS = Array.from({ length: 27 }, (_, i) => 18 + i);
 
-const AGE_POINTS_SPOUSE: Record<string, number> = {
-  'under18': 0, '18': 90, '19': 95, '20': 97, '21': 97, '22': 99, '23': 101,
-  '24': 103, '25': 105, '26': 107, '27': 107, '28': 105, '29': 103, '30': 101,
-  '31': 99, '32': 97, '33': 95, '34': 93, '35': 91, '36': 89, '37': 87,
-  '38': 85, '39': 83, '40': 81, '41': 79, '42': 77, '43': 75, '44': 73,
-  '45plus': 0,
-};
-
-// Education points
-const EDU_POINTS_NO_SPOUSE: Record<string, number> = {
-  'none': 0, 'secondary': 30, 'one_year': 90, 'two_year': 98, 'bachelors': 120,
-  'two_plus': 128, 'masters': 135, 'phd': 150,
-};
-const EDU_POINTS_SPOUSE: Record<string, number> = {
-  'none': 0, 'secondary': 28, 'one_year': 84, 'two_year': 91, 'bachelors': 112,
-  'two_plus': 119, 'masters': 126, 'phd': 140,
-};
-
-// CLB to points (first language, no spouse)
-const CLB_FIRST_NO_SPOUSE: Record<number, number> = {
-  4: 6, 5: 6, 6: 9, 7: 17, 8: 23, 9: 31, 10: 34,
-};
-const CLB_FIRST_SPOUSE: Record<number, number> = {
-  4: 6, 5: 6, 6: 8, 7: 16, 8: 22, 9: 29, 10: 32,
-};
-// Second official language (per ability)
-const CLB_SECOND: Record<number, number> = {
-  5: 1, 6: 1, 7: 3, 8: 3, 9: 6, 10: 6,
-};
-
-// Canadian work experience (no spouse)
-const CAN_EXP_NO_SPOUSE: Record<string, number> = {
-  '0': 0, '1': 40, '2': 53, '3': 64, '4': 72, '5plus': 80,
-};
-const CAN_EXP_SPOUSE: Record<string, number> = {
-  '0': 0, '1': 35, '2': 46, '3': 56, '4': 63, '5plus': 70,
-};
-
-// ─── Helper ───────────────────────────────────────────────────────────────────
-function clbScore(clb: number, tableNoSpouse: Record<number, number>): number {
-  if (clb < 4) return 0;
-  if (clb > 10) clb = 10;
-  return tableNoSpouse[clb] ?? 0;
-}
-
-function calcLanguagePoints(
-  speaking: number, listening: number, reading: number, writing: number,
-  table: Record<number, number>
-): number {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    clbScore(speaking, table) +
-    clbScore(listening, table) +
-    clbScore(reading, table) +
-    clbScore(writing, table)
+    <label className="block">
+      <span className="block text-[13px] font-medium text-gray-500 mb-1.5">{label}</span>
+      {children}
+    </label>
   );
 }
 
-function calcSecondLanguage(speaking: number, listening: number, reading: number, writing: number): number {
-  const abilities = [speaking, listening, reading, writing];
-  let total = 0;
-  for (const clb of abilities) {
-    if (clb < 5) continue;
-    const capped = Math.min(clb, 10);
-    total += CLB_SECOND[capped] ?? 0;
-  }
-  return Math.min(total, 22); // max 22 for second language
-}
+const selectClass =
+  'w-full min-h-[48px] rounded-xl border border-gray-200 bg-white px-3 text-[16px] text-gray-900';
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
-const AGE_OPTIONS = [
-  { value: 'under18', label: 'Under 18' },
-  ...Array.from({ length: 27 }, (_, i) => ({ value: String(18 + i), label: String(18 + i) })),
-  { value: '45plus', label: '45 or older' },
-];
-
-const EDU_OPTIONS = [
-  { value: 'none', label: 'Less than secondary / high school' },
-  { value: 'secondary', label: 'Secondary diploma (high school graduation)' },
-  { value: 'one_year', label: 'One-year degree, diploma or certificate' },
-  { value: 'two_year', label: 'Two-year program (diploma or certificate)' },
-  { value: 'bachelors', label: "Bachelor's degree (3+ years)" },
-  { value: 'two_plus', label: 'Two or more certificates, diplomas, or degrees (one 3+ years)' },
-  { value: 'masters', label: "Master's degree / professional degree" },
-  { value: 'phd', label: 'PhD' },
-];
-
-const CLB_OPTIONS = Array.from({ length: 8 }, (_, i) => ({ value: i + 4, label: `CLB ${i + 4}` }));
-const CLB_OPTIONS_SECOND = [{ value: 0, label: 'None / below CLB 5' }, ...Array.from({ length: 6 }, (_, i) => ({ value: i + 5, label: `CLB ${i + 5}` }))];
-
-const CAN_EXP_OPTIONS = [
-  { value: '0', label: 'None' },
-  { value: '1', label: '1 year' },
-  { value: '2', label: '2 years' },
-  { value: '3', label: '3 years' },
-  { value: '4', label: '4 years' },
-  { value: '5plus', label: '5 years or more' },
-];
-
-interface FormState {
-  hasSpouse: boolean;
-  age: string;
-  education: string;
-  // First language (English or French)
-  l1Speaking: number; l1Listening: number; l1Reading: number; l1Writing: number;
-  // Second official language
-  l2Speaking: number; l2Listening: number; l2Reading: number; l2Writing: number;
-  // Canadian work experience
-  canExp: string;
-  // Spouse
-  spouseEducation: string;
-  spouseCanExp: string;
-  spouseL1Speaking: number; spouseL1Listening: number; spouseL1Reading: number; spouseL1Writing: number;
-}
-
-const DEFAULT_FORM: FormState = {
-  hasSpouse: false, age: '30', education: 'bachelors',
-  l1Speaking: 7, l1Listening: 7, l1Reading: 7, l1Writing: 7,
-  l2Speaking: 0, l2Listening: 0, l2Reading: 0, l2Writing: 0,
-  canExp: '0',
-  spouseEducation: 'bachelors', spouseCanExp: '0',
-  spouseL1Speaking: 7, spouseL1Listening: 7, spouseL1Reading: 7, spouseL1Writing: 7,
-};
-
-function computeCRS(f: FormState): { total: number; breakdown: Record<string, number> } {
-  const withSpouse = f.hasSpouse;
-
-  const ageTable = withSpouse ? AGE_POINTS_SPOUSE : AGE_POINTS_NO_SPOUSE;
-  const eduTable = withSpouse ? EDU_POINTS_SPOUSE : EDU_POINTS_NO_SPOUSE;
-  const langTable = withSpouse ? CLB_FIRST_SPOUSE : CLB_FIRST_NO_SPOUSE;
-  const expTable = withSpouse ? CAN_EXP_SPOUSE : CAN_EXP_NO_SPOUSE;
-
-  const agePoints = ageTable[f.age] ?? 0;
-  const eduPoints = eduTable[f.education] ?? 0;
-  const langPoints = calcLanguagePoints(f.l1Speaking, f.l1Listening, f.l1Reading, f.l1Writing, langTable);
-  const lang2Points = calcSecondLanguage(f.l2Speaking, f.l2Listening, f.l2Reading, f.l2Writing);
-  const expPoints = expTable[f.canExp] ?? 0;
-
-  // Spouse factors (max 40 pts)
-  let spousePoints = 0;
-  if (withSpouse) {
-    const spouseEdu = { none: 0, secondary: 2, one_year: 6, two_year: 7, bachelors: 8, two_plus: 9, masters: 10, phd: 10 }[f.spouseEducation] ?? 0;
-    const spouseExp = ({ '0': 0, '1': 5, '2': 7, '3': 8, '4': 9, '5plus': 10 } as Record<string, number>)[f.spouseCanExp] ?? 0;
-    const spouseLang = Math.min(
-      calcLanguagePoints(f.spouseL1Speaking, f.spouseL1Listening, f.spouseL1Reading, f.spouseL1Writing, CLB_FIRST_NO_SPOUSE),
-      20
-    );
-    spousePoints = Math.min(spouseEdu + spouseExp + spouseLang, 40);
-  }
-
-  const coreHuman = agePoints + eduPoints + langPoints + lang2Points + expPoints;
-  const total = Math.min(coreHuman + spousePoints, 1200);
-
-  return {
-    total,
-    breakdown: {
-      Age: agePoints,
-      Education: eduPoints,
-      'Language (1st)': langPoints,
-      'Language (2nd)': lang2Points,
-      'Canadian Experience': expPoints,
-      'Spouse Factors': spousePoints,
-    },
-  };
-}
-
-function SelectField({ label, value, options, onChange }: {
-  label: string;
-  value: string | number;
-  options: { value: string | number; label: string }[];
-  onChange: (v: string) => void;
+function ScoreInputs({
+  scores,
+  onChange,
+  test,
+}: {
+  scores: AbilityScores;
+  onChange: (next: AbilityScores) => void;
+  test: LanguageTest;
 }) {
+  const step = test === 'IELTS' ? 0.5 : 1;
   return (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{label}</label>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-2 text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
+    <div className="grid grid-cols-2 gap-3">
+      {(['speaking', 'listening', 'reading', 'writing'] as const).map((ability) => (
+        <Field key={ability} label={ability[0].toUpperCase() + ability.slice(1)}>
+          <input
+            type="number"
+            inputMode="decimal"
+            step={step}
+            min={0}
+            value={scores[ability] || ''}
+            onChange={(e) => onChange({ ...scores, [ability]: Number(e.target.value) })}
+            className={selectClass}
+          />
+        </Field>
+      ))}
+    </div>
+  );
+}
+
+function CalculatorInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [step, setStepState] = useState(0);
+  const setStep = (value: number | ((current: number) => number)) => {
+    setStepState((current) => {
+      const next = typeof value === 'function' ? value(current) : value;
+      router.replace(`/calculator/?step=${next}`);
+      return next;
+    });
+  };
+  const [marital, setMarital] = useState<'single' | 'accompanying' | 'not_accompanying' | 'canadian'>('single');
+  const [age, setAge] = useState(29);
+  const [education, setEducation] = useState<EducationLevel>('bachelors');
+  const [firstLang, setFirstLang] = useState<OfficialLanguage>('english');
+  const [firstTest, setFirstTest] = useState<LanguageTest>('IELTS');
+  const [firstScores, setFirstScores] = useState<AbilityScores>(emptyScores());
+  const [hasSecond, setHasSecond] = useState(false);
+  const [secondTest, setSecondTest] = useState<LanguageTest>('TEF');
+  const [secondScores, setSecondScores] = useState<AbilityScores>(emptyScores());
+  const [canadianWorkYears, setCanadianWorkYears] = useState<CanadianWorkYears>('0');
+  const [highWageExperience, setHighWageExperience] = useState<HighWageLevel>('none');
+  const [foreignWorkYears, setForeignWorkYears] = useState<ForeignWorkYears>('0');
+  const [jobOffer, setJobOffer] = useState<JobOfferLevel>('none');
+  const [certificate, setCertificate] = useState(false);
+  const [spouseEducation, setSpouseEducation] = useState<EducationLevel>('bachelors');
+  const [spouseWork, setSpouseWork] = useState<CanadianWorkYears>('0');
+  const [spouseTest, setSpouseTest] = useState<LanguageTest>('IELTS');
+  const [spouseScores, setSpouseScores] = useState<AbilityScores>(emptyScores());
+  const [spouseLanguage, setSpouseLanguage] = useState<OfficialLanguage>('english');
+  const [nomination, setNomination] = useState(false);
+  const [sibling, setSibling] = useState(false);
+  const [canadianEducation, setCanadianEducation] = useState<CanadianEducation>('none');
+  const [latestDraw, setLatestDraw] = useState<{ crs: number; name: string; date: string } | null>(null);
+
+  const withSpouse = marital === 'accompanying';
+  const secondLang: OfficialLanguage = firstLang === 'english' ? 'french' : 'english';
+
+  const input: CRSInput = useMemo(() => {
+    const firstLanguage: LanguageProfile = { language: firstLang, test: firstTest, scores: firstScores };
+    const secondLanguage = hasSecond ? { language: secondLang, test: secondTest, scores: secondScores } : null;
+    return {
+      withSpouse,
+      age,
+      education,
+      firstLanguage,
+      secondLanguage,
+      canadianWorkYears,
+      highWageExperience,
+      foreignWorkYears,
+      jobOffer,
+      certificateOfQualification: certificate,
+      spouseEducation,
+      spouseCanadianWorkYears: spouseWork,
+      spouseLanguage: withSpouse ? { language: spouseLanguage, test: spouseTest, scores: spouseScores } : null,
+      provincialNomination: nomination,
+      siblingInCanada: sibling,
+      canadianEducation,
+    };
+  }, [
+    withSpouse, age, education, firstLang, firstTest, firstScores, hasSecond, secondLang, secondTest, secondScores,
+    canadianWorkYears, highWageExperience, foreignWorkYears, jobOffer, certificate, spouseEducation, spouseWork,
+    spouseLanguage, spouseTest, spouseScores, nomination, sibling, canadianEducation,
+  ]);
+
+  const result = step === 5 ? calculateCRS(input) : null;
+  const firstClb = profileToClb({ language: firstLang, test: firstTest, scores: firstScores });
+
+  useEffect(() => {
+    const fromUrl = Number(searchParams.get('step') || '0');
+    if (!Number.isNaN(fromUrl)) setStepState(Math.min(5, Math.max(0, fromUrl)));
+  }, [searchParams]);
+
+  useEffect(() => {
+    fetchWithFallback('https://www.canada.ca/content/dam/ircc/documents/json/ee_rounds_123_en.json', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        const round = data?.rounds?.[0];
+        const crs = Number(round?.drawCRS ?? round?.DrawCRS);
+        if (!Number.isNaN(crs) && crs > 0) {
+          setLatestDraw({
+            crs,
+            name: round.drawName ?? round.DrawName ?? 'Express Entry',
+            date: round.drawDate ?? round.DrawDateFull ?? round.DrawDate ?? '',
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const canContinue = () => {
+    if (step === 2) {
+      return Object.values(firstScores).every((value) => value > 0);
+    }
+    return true;
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
+      <div className="max-w-md mx-auto space-y-4">
+        <div>
+          <p className="text-[12px] font-semibold tracking-[0.12em] text-gray-400">EXPRESS ENTRY</p>
+          <h1 className="text-[28px] font-bold tracking-tight text-gray-900 dark:text-slate-100">CRS calculator</h1>
+          <p className="text-[14px] text-gray-500 mt-1">Step {Math.min(step + 1, 6)} of 6 · {STEPS[step]}</p>
+        </div>
+
+        <div className="h-1.5 rounded-full bg-white overflow-hidden">
+          <div className="h-full bg-red-600 transition-all" style={{ width: `${((step + 1) / 6) * 100}%` }} />
+        </div>
+
+        {step === 0 && (
+          <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-black/[0.04] shadow-sm space-y-3">
+            <h2 className="text-[18px] font-bold">Marital status</h2>
+            {[
+              ['single', 'Single, or no accompanying partner'],
+              ['accompanying', 'Spouse or partner coming with me'],
+              ['not_accompanying', 'Spouse or partner not coming to Canada'],
+              ['canadian', 'Spouse or partner is a Canadian citizen or PR'],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                onClick={() => setMarital(value as typeof marital)}
+                className={`w-full min-h-[52px] rounded-xl px-4 text-left text-[15px] font-medium border ${
+                  marital === value ? 'border-red-600 bg-red-50 text-red-700' : 'border-gray-100 bg-[#F4F6F6]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+            <p className="text-[13px] text-gray-500">If your partner is not coming, or is already a citizen or permanent resident, IRCC scores you as a single applicant.</p>
+          </section>
+        )}
+
+        {step === 1 && (
+          <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-black/[0.04] shadow-sm space-y-4">
+            <Field label="Age">
+              <select className={selectClass} value={age} onChange={(e) => setAge(Number(e.target.value))}>
+                {AGE_OPTIONS.map((value) => <option key={value} value={value}>{value}</option>)}
+                <option value={17}>17 or younger</option>
+                <option value={45}>45 or older</option>
+              </select>
+            </Field>
+            <Field label="Highest education">
+              <select className={selectClass} value={education} onChange={(e) => setEducation(e.target.value as EducationLevel)}>
+                {EDUCATION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </Field>
+          </section>
+        )}
+
+        {step === 2 && (
+          <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-black/[0.04] shadow-sm space-y-4">
+            <Field label="First official language">
+              <select
+                className={selectClass}
+                value={firstLang}
+                onChange={(e) => {
+                  const next = e.target.value as OfficialLanguage;
+                  setFirstLang(next);
+                  setFirstTest(next === 'english' ? 'IELTS' : 'TEF');
+                  setSecondTest(next === 'english' ? 'TEF' : 'IELTS');
+                }}
+              >
+                <option value="english">English</option>
+                <option value="french">French</option>
+              </select>
+            </Field>
+            <Field label="Language test">
+              <select className={selectClass} value={firstTest} onChange={(e) => setFirstTest(e.target.value as LanguageTest)}>
+                {TEST_OPTIONS[firstLang].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </Field>
+            <ScoreInputs scores={firstScores} onChange={setFirstScores} test={firstTest} />
+            <p className="text-[13px] text-gray-500">
+              Converted CLB: speaking {firstClb.speaking || '—'}, listening {firstClb.listening || '—'}, reading {firstClb.reading || '—'}, writing {firstClb.writing || '—'}.
+            </p>
+            <label className="flex items-center gap-3 min-h-[44px] text-[15px]">
+              <input type="checkbox" checked={hasSecond} onChange={(e) => setHasSecond(e.target.checked)} className="accent-red-600" />
+              I also have {secondLang === 'french' ? 'French' : 'English'} test results
+            </label>
+            {hasSecond && (
+              <>
+                <Field label="Second language test">
+                  <select className={selectClass} value={secondTest} onChange={(e) => setSecondTest(e.target.value as LanguageTest)}>
+                    {TEST_OPTIONS[secondLang].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </Field>
+                <ScoreInputs scores={secondScores} onChange={setSecondScores} test={secondTest} />
+              </>
+            )}
+          </section>
+        )}
+
+        {step === 3 && (
+          <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-black/[0.04] shadow-sm space-y-4">
+            <Field label="Canadian skilled work experience">
+              <select className={selectClass} value={canadianWorkYears} onChange={(e) => setCanadianWorkYears(e.target.value as CanadianWorkYears)}>
+                <option value="0">None or less than 1 year</option>
+                <option value="1">1 year</option>
+                <option value="2">2 years</option>
+                <option value="3">3 years</option>
+                <option value="4">4 years</option>
+                <option value="5plus">5 years or more</option>
+              </select>
+            </Field>
+            <Field label="High-wage Canadian work experience">
+              <select className={selectClass} value={highWageExperience} onChange={(e) => setHighWageExperience(e.target.value as HighWageLevel)}>
+                <option value="none">None</option>
+                <option value="1.3">At least 12 months at 1.3× median wage</option>
+                <option value="1.5">At least 12 months at 1.5× median wage</option>
+                <option value="2">At least 12 months at 2× median wage</option>
+              </select>
+            </Field>
+            <Field label="Foreign skilled work experience">
+              <select className={selectClass} value={foreignWorkYears} onChange={(e) => setForeignWorkYears(e.target.value as ForeignWorkYears)}>
+                <option value="0">None</option>
+                <option value="1to2">1 or 2 years</option>
+                <option value="3plus">3 years or more</option>
+              </select>
+            </Field>
+            <Field label="Valid high-wage job offer">
+              <select className={selectClass} value={jobOffer} onChange={(e) => setJobOffer(e.target.value as JobOfferLevel)}>
+                <option value="none">No job offer</option>
+                <option value="not_high_wage">Job offer that is not high-wage</option>
+                <option value="1.3">High-wage offer at 1.3× median</option>
+                <option value="1.5">High-wage offer at 1.5× median</option>
+                <option value="2">High-wage offer at 2× median</option>
+              </select>
+            </Field>
+            <p className="text-[13px] text-gray-500">IRCC awards either Canadian work points or a high-wage job offer, whichever is higher. The older arranged-employment points are not used.</p>
+            <label className="flex items-center gap-3 min-h-[44px] text-[15px]">
+              <input type="checkbox" checked={certificate} onChange={(e) => setCertificate(e.target.checked)} className="accent-red-600" />
+              Certificate of qualification in a trade
+            </label>
+          </section>
+        )}
+
+        {step === 4 && (
+          <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-black/[0.04] shadow-sm space-y-4">
+            {withSpouse && (
+              <>
+                <h2 className="text-[18px] font-bold">Spouse or partner</h2>
+                <Field label="Spouse education">
+                  <select className={selectClass} value={spouseEducation} onChange={(e) => setSpouseEducation(e.target.value as EducationLevel)}>
+                    {EDUCATION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </Field>
+                <Field label="Spouse Canadian work experience">
+                  <select className={selectClass} value={spouseWork} onChange={(e) => setSpouseWork(e.target.value as CanadianWorkYears)}>
+                    <option value="0">None or less than 1 year</option>
+                    <option value="1">1 year</option>
+                    <option value="2">2 years</option>
+                    <option value="3">3 years</option>
+                    <option value="4">4 years</option>
+                    <option value="5plus">5 years or more</option>
+                  </select>
+                </Field>
+                <Field label="Spouse language">
+                  <select
+                    className={selectClass}
+                    value={spouseLanguage}
+                    onChange={(e) => {
+                      const next = e.target.value as OfficialLanguage;
+                      setSpouseLanguage(next);
+                      setSpouseTest(next === 'english' ? 'IELTS' : 'TEF');
+                    }}
+                  >
+                    <option value="english">English</option>
+                    <option value="french">French</option>
+                  </select>
+                </Field>
+                <Field label="Spouse language test">
+                  <select className={selectClass} value={spouseTest} onChange={(e) => setSpouseTest(e.target.value as LanguageTest)}>
+                    {TEST_OPTIONS[spouseLanguage].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </Field>
+                <ScoreInputs scores={spouseScores} onChange={setSpouseScores} test={spouseTest} />
+              </>
+            )}
+            <h2 className="text-[18px] font-bold">Additional points</h2>
+            <label className="flex items-center gap-3 min-h-[44px] text-[15px]">
+              <input type="checkbox" checked={nomination} onChange={(e) => setNomination(e.target.checked)} className="accent-red-600" />
+              Provincial or territorial nomination
+            </label>
+            <label className="flex items-center gap-3 min-h-[44px] text-[15px]">
+              <input type="checkbox" checked={sibling} onChange={(e) => setSibling(e.target.checked)} className="accent-red-600" />
+              Brother or sister in Canada who is a citizen or PR
+            </label>
+            <Field label="Canadian post-secondary education">
+              <select className={selectClass} value={canadianEducation} onChange={(e) => setCanadianEducation(e.target.value as CanadianEducation)}>
+                <option value="none">None</option>
+                <option value="one_or_two">Credential of 1 or 2 years</option>
+                <option value="three_plus">Credential of 3 years or longer</option>
+              </select>
+            </Field>
+          </section>
+        )}
+
+        {step === 5 && result && (
+          <div className="space-y-4">
+            <section className="rounded-2xl bg-[#B3121C] text-white p-5 shadow-sm">
+              <p className="text-[11px] font-semibold tracking-[0.14em] text-white/70">ESTIMATED CRS SCORE</p>
+              <p className="text-[56px] leading-none font-bold mt-2">{result.total}</p>
+              <div className="w-10 h-0.5 bg-[#EB2D37] mt-3" />
+              <p className="text-[14px] text-white/80 mt-3">Out of 1,270 under the current IRCC grid.</p>
+            </section>
+
+            <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-black/[0.04] shadow-sm space-y-2">
+              <h2 className="text-[18px] font-bold mb-2">Breakdown</h2>
+              {[
+                ['Age', result.age],
+                ['Education', result.education],
+                ['First official language', result.firstLanguage],
+                ['Second official language', result.secondLanguage],
+                ['Labour market integration', result.labourMarket],
+                ['Spouse factors', result.spouseTotal],
+                ['Skill transferability', result.transferTotal],
+                ['Additional points', result.additionalTotal],
+              ].map(([label, points]) => (
+                <div key={String(label)} className="flex justify-between text-[15px] py-1 border-b border-gray-50 last:border-0">
+                  <span className="text-gray-600">{label}</span>
+                  <span className="font-semibold">{points}</span>
+                </div>
+              ))}
+              {result.labourMarketSource === 'job_offer' && (
+                <p className="text-[13px] text-gray-500 pt-2">Labour market points came from the high-wage job offer, which scored higher than Canadian work experience.</p>
+              )}
+            </section>
+
+            {latestDraw && (
+              <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-black/[0.04] shadow-sm">
+                <p className="text-[12px] font-semibold tracking-[0.12em] text-gray-400">LATEST EXPRESS ENTRY DRAW</p>
+                <p className="text-[16px] font-semibold mt-1">{latestDraw.name}</p>
+                <p className="text-[14px] text-gray-500">{latestDraw.date}</p>
+                <p className="text-[28px] font-bold text-red-600 mt-2">{latestDraw.crs}</p>
+                <p className="text-[14px] text-gray-600 mt-1">
+                  {result.total >= latestDraw.crs
+                    ? 'Your estimate is at or above this cutoff.'
+                    : `${latestDraw.crs - result.total} points below this cutoff.`}
+                </p>
+              </section>
+            )}
+
+            <p className="text-[13px] text-gray-500 text-center px-2">{CRS_DISCLAIMER}</p>
+          </div>
+        )}
+
+        <div className="flex gap-3">
+          {step > 0 && (
+            <button onClick={() => setStep((value) => value - 1)} className="flex-1 min-h-[48px] rounded-full bg-white border border-gray-200 font-semibold">
+              Back
+            </button>
+          )}
+          {step < 5 && (
+            <button
+              disabled={!canContinue()}
+              onClick={() => setStep((value) => value + 1)}
+              className="flex-1 min-h-[48px] rounded-full bg-red-600 text-white font-semibold disabled:opacity-50"
+            >
+              {step === 4 ? 'See my score' : 'Continue'}
+            </button>
+          )}
+          {step === 5 && (
+            <button onClick={() => setStep(0)} className="flex-1 min-h-[48px] rounded-full bg-red-600 text-white font-semibold">
+              Start over
+            </button>
+          )}
+        </div>
+
+        {step < 5 && <p className="text-[12px] text-gray-400 text-center">{CRS_DISCLAIMER}</p>}
+      </div>
     </div>
   );
 }
 
 export default function CalculatorPage() {
-  const [form, setForm] = useState<FormState>(DEFAULT_FORM);
-  const [result, setResult] = useState<{ total: number; breakdown: Record<string, number> } | null>(null);
-  const [latestCRS, setLatestCRS] = useState<number | null>(null);
-
-  const set = (key: keyof FormState) => (v: string) =>
-    setForm((prev) => ({ ...prev, [key]: key.endsWith('Speaking') || key.endsWith('Listening') || key.endsWith('Reading') || key.endsWith('Writing') ? Number(v) : v }));
-
-  const calculate = () => setResult(computeCRS(form));
-
-  useEffect(() => {
-    fetch('https://www.canada.ca/content/dam/ircc/documents/json/ee_rounds_123_en.json', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        const crs = Number(d?.rounds?.[0]?.DrawCRS);
-        if (!isNaN(crs) && crs > 0) setLatestCRS(crs);
-      })
-      .catch(() => {});
-  }, []);
-
-  const langAbilityOptions = CLB_OPTIONS;
-
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 py-8 px-4 page-fade-in">
-      <div className="max-w-2xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-3">
-          <Link href="/welcome" className="text-gray-400 hover:text-red-500 transition-colors">
-            ← Back
-          </Link>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">🧮 CRS Score Calculator</h1>
-        </div>
-
-        <p className="text-sm text-gray-500 dark:text-slate-400">
-          Estimate your Comprehensive Ranking System (CRS) score for Express Entry. Results are approximate.
-        </p>
-
-        {/* Form Card */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-md dark:shadow-slate-900/50 p-6 space-y-5 border border-transparent dark:border-slate-700">
-          {/* Spouse toggle */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setForm((p) => ({ ...p, hasSpouse: !p.hasSpouse }))}
-              className={`relative w-12 h-6 rounded-full transition-colors ${form.hasSpouse ? 'bg-red-600' : 'bg-gray-300 dark:bg-slate-600'}`}
-            >
-              <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${form.hasSpouse ? 'translate-x-6' : 'translate-x-0'}`} />
-            </button>
-            <span className="text-sm font-medium text-gray-700 dark:text-slate-300">
-              I have a spouse / common-law partner
-            </span>
-          </div>
-
-          <hr className="border-gray-100 dark:border-slate-700" />
-
-          {/* Core Human Capital */}
-          <div className="space-y-4">
-            <h2 className="font-semibold text-gray-800 dark:text-slate-100">Core Human Capital</h2>
-            <SelectField label="Age" value={form.age} options={AGE_OPTIONS} onChange={set('age')} />
-            <SelectField label="Education" value={form.education} options={EDU_OPTIONS} onChange={set('education')} />
-            <SelectField label="Canadian Work Experience" value={form.canExp} options={CAN_EXP_OPTIONS} onChange={set('canExp')} />
-          </div>
-
-          {/* First Language */}
-          <div className="space-y-4">
-            <h2 className="font-semibold text-gray-800 dark:text-slate-100">First Official Language (English or French)</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <SelectField label="Speaking" value={form.l1Speaking} options={langAbilityOptions} onChange={set('l1Speaking')} />
-              <SelectField label="Listening" value={form.l1Listening} options={langAbilityOptions} onChange={set('l1Listening')} />
-              <SelectField label="Reading" value={form.l1Reading} options={langAbilityOptions} onChange={set('l1Reading')} />
-              <SelectField label="Writing" value={form.l1Writing} options={langAbilityOptions} onChange={set('l1Writing')} />
-            </div>
-          </div>
-
-          {/* Second Language */}
-          <div className="space-y-4">
-            <h2 className="font-semibold text-gray-800 dark:text-slate-100">Second Official Language (optional)</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <SelectField label="Speaking" value={form.l2Speaking} options={CLB_OPTIONS_SECOND} onChange={set('l2Speaking')} />
-              <SelectField label="Listening" value={form.l2Listening} options={CLB_OPTIONS_SECOND} onChange={set('l2Listening')} />
-              <SelectField label="Reading" value={form.l2Reading} options={CLB_OPTIONS_SECOND} onChange={set('l2Reading')} />
-              <SelectField label="Writing" value={form.l2Writing} options={CLB_OPTIONS_SECOND} onChange={set('l2Writing')} />
-            </div>
-          </div>
-
-          {/* Spouse Factors */}
-          {form.hasSpouse && (
-            <div className="space-y-4 border-t border-gray-100 dark:border-slate-700 pt-4">
-              <h2 className="font-semibold text-gray-800 dark:text-slate-100">Spouse / Common-law Partner Factors</h2>
-              <SelectField label="Spouse Education" value={form.spouseEducation} options={EDU_OPTIONS} onChange={set('spouseEducation')} />
-              <SelectField label="Spouse Canadian Work Experience" value={form.spouseCanExp} options={CAN_EXP_OPTIONS} onChange={set('spouseCanExp')} />
-              <div className="grid grid-cols-2 gap-3">
-                <SelectField label="Spouse Speaking" value={form.spouseL1Speaking} options={langAbilityOptions} onChange={set('spouseL1Speaking')} />
-                <SelectField label="Spouse Listening" value={form.spouseL1Listening} options={langAbilityOptions} onChange={set('spouseL1Listening')} />
-                <SelectField label="Spouse Reading" value={form.spouseL1Reading} options={langAbilityOptions} onChange={set('spouseL1Reading')} />
-                <SelectField label="Spouse Writing" value={form.spouseL1Writing} options={langAbilityOptions} onChange={set('spouseL1Writing')} />
-              </div>
-            </div>
-          )}
-
-          <button
-            onClick={calculate}
-            className="w-full bg-red-600 text-white py-3 rounded-xl font-semibold hover:bg-red-700 transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-md shadow-red-200/50 dark:shadow-red-900/30"
-          >
-            Calculate My CRS Score
-          </button>
-        </div>
-
-        {/* Result Card */}
-        {result && (
-          <div className="rounded-2xl p-[2px] bg-gradient-to-r from-red-500 via-red-400 to-orange-400 shadow-lg">
-            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6">
-              <div className="text-center mb-4">
-                <div className="text-sm text-gray-500 dark:text-slate-400 mb-1">Your Estimated CRS Score</div>
-                <div className="text-6xl font-bold text-red-600 dark:text-red-400">{result.total}</div>
-                {latestCRS && (
-                  <div className={`mt-2 text-sm font-medium ${result.total >= latestCRS ? 'text-green-600 dark:text-green-400' : 'text-orange-500 dark:text-orange-400'}`}>
-                    {result.total >= latestCRS
-                      ? `✅ Above the latest draw cutoff (${latestCRS})`
-                      : `📊 ${latestCRS - result.total} points below the latest draw cutoff (${latestCRS})`}
-                  </div>
-                )}
-              </div>
-              {/* Breakdown */}
-              <div className="space-y-2 mt-4">
-                {Object.entries(result.breakdown).map(([label, pts]) => (
-                  pts > 0 && (
-                    <div key={label} className="flex justify-between text-sm">
-                      <span className="text-gray-600 dark:text-slate-400">{label}</span>
-                      <span className="font-semibold text-gray-800 dark:text-slate-100">+{pts}</span>
-                    </div>
-                  )
-                ))}
-              </div>
-              <p className="text-xs text-gray-400 dark:text-slate-500 mt-4">
-                * This is an estimate based on core human capital factors only. Actual CRS may differ.
-              </p>
-            </div>
-          </div>
-        )}
-
-      </div>
-    </div>
+    <Suspense fallback={<div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900" />}>
+      <CalculatorInner />
+    </Suspense>
   );
 }

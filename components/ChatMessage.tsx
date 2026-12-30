@@ -1,24 +1,16 @@
 'use client';
 
 import { useRef, useEffect, useState, useCallback } from 'react';
-import Image from 'next/image';
+import UserAvatar from './UserAvatar';
+import MessageBody from './MessageBody';
+import ImageViewer from './ImageViewer';
+import { resolveChatMediaUrl } from '@/lib/chatMedia';
 
 const LONG_PRESS_DURATION = 500;
 const SWIPE_THRESHOLD = 60; // px to trigger reply
 const SWIPE_MOVE_CANCEL_PX = 8; // movement before cancelling long press
 const SWIPE_DIRECTIONALITY_RATIO = 1.5; // horizontal must exceed vertical by this factor
 const MAX_SWIPE_MULTIPLIER = 1.5; // max translateX = SWIPE_THRESHOLD * this
-
-function getRoleLabel(role: string): string {
-  switch (role) {
-    case 'creator_admin':
-      return 'creator/admin';
-    case 'admin':
-      return 'admin';
-    default:
-      return 'member';
-  }
-}
 
 interface ReplyPreview {
   messageId: string;
@@ -31,8 +23,10 @@ interface ChatMessageProps {
   senderId: string;
   senderName: string;
   senderRole?: string;
+  senderAvatar?: string | null;
   content: string;
   imageUrl?: string;
+  deleted?: boolean;
   createdAt: string;
   isOwnMessage: boolean;
   replyToMessage?: ReplyPreview | null;
@@ -48,8 +42,10 @@ export default function ChatMessage({
   senderId,
   senderName,
   senderRole = 'member',
+  senderAvatar = null,
   content,
   imageUrl,
+  deleted = false,
   createdAt,
   isOwnMessage,
   replyToMessage,
@@ -65,7 +61,17 @@ export default function ChatMessage({
   });
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
+  const [resolvedImage, setResolvedImage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    resolveChatMediaUrl(imageUrl).then((url) => {
+      if (!cancelled) setResolvedImage(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [imageUrl]);
 
   // Swipe-to-reply state
   const [swipeX, setSwipeX] = useState(0);
@@ -75,8 +81,8 @@ export default function ChatMessage({
   const swipeActive = useRef(false);
 
   const baseName = isOwnMessage ? 'You' : senderName;
-  const roleLabel = getRoleLabel(senderRole);
-  const displayName = `${baseName} - ${roleLabel}`;
+  const isAdminSender = senderRole === 'admin' || senderRole === 'creator_admin';
+  const displayName = baseName;
 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const usernameLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -156,15 +162,15 @@ export default function ChatMessage({
     }
   };
 
+  const closeLightbox = useCallback(() => setLightboxOpen(false), []);
+
   const handleUsernameClick = () => {
     cancelUsernameLongPress();
     onClickUsername?.(senderId);
   };
 
   const avatarEl = (
-    <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-slate-600 flex items-center justify-center text-sm flex-shrink-0 self-end" aria-label="User avatar">
-      👤
-    </div>
+    <UserAvatar avatar={senderAvatar} userId={senderId} role={senderRole} size={32} />
   );
 
   // Show reply icon when swiping
@@ -173,20 +179,8 @@ export default function ChatMessage({
 
   return (
     <>
-      {lightboxOpen && imageUrl && (
-        <div
-          className="fixed inset-0 bg-black/90 flex items-center justify-center z-50"
-          onClick={() => setLightboxOpen(false)}
-        >
-          <Image
-            src={imageUrl}
-            alt="Full size"
-            width={800}
-            height={800}
-            className="max-w-full max-h-full object-contain rounded-xl"
-            unoptimized
-          />
-        </div>
+      {lightboxOpen && resolvedImage && (
+        <ImageViewer src={resolvedImage} onClose={closeLightbox} />
       )}
 
       <div
@@ -214,7 +208,21 @@ export default function ChatMessage({
 
         {/* Avatar on the left for other people's messages */}
         {!isOwnMessage && (
-          <div className="mr-2 flex-shrink-0">{avatarEl}</div>
+          <button
+            type="button"
+            className="mr-2 flex-shrink-0"
+            aria-label={`View ${senderName}'s PR journey`}
+            onClick={handleUsernameClick}
+            onTouchStart={handleUsernameTouchStart}
+            onTouchEnd={cancelUsernameLongPress}
+            onTouchMove={cancelUsernameLongPress}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              onLongPressUsername?.(senderId, senderName, senderRole);
+            }}
+          >
+            {avatarEl}
+          </button>
         )}
 
         {/* Bubble column — max 75% width mirrors WhatsApp/iMessage convention */}
@@ -233,6 +241,11 @@ export default function ChatMessage({
               }}
             >
               {displayName}
+              {isAdminSender && (
+                <span className="ml-1 inline-flex items-center rounded-full bg-red-600 text-white text-[10px] font-semibold px-1.5 py-0.5 align-middle">
+                  Admin
+                </span>
+              )}
             </button>
           )}
 
@@ -253,11 +266,11 @@ export default function ChatMessage({
           )}
 
           <div
-            className={`rounded-2xl shadow-sm cursor-pointer select-none ${
+            className={`rounded-2xl shadow-sm cursor-pointer select-none max-w-full overflow-hidden ${
               isOwnMessage
                 ? 'bg-red-600 dark:bg-red-900 text-white rounded-br-none'
                 : 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100 rounded-bl-none'
-            } ${imageUrl && !content ? 'p-1' : 'px-4 py-2.5'}`}
+            } ${imageUrl && !content && !deleted ? 'p-1' : 'px-4 py-2.5'}`}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
@@ -266,28 +279,27 @@ export default function ChatMessage({
               onLongPress?.(messageId, senderId, content);
             }}
           >
-            {imageUrl && (
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(true)}
-                className="block rounded-xl overflow-hidden"
-              >
-                {!imageLoaded && (
-                  <div className="w-[240px] h-[160px] bg-gray-200 dark:bg-slate-600 animate-pulse rounded-xl" />
+            {deleted ? (
+              <p className="text-sm italic opacity-80">This message was deleted</p>
+            ) : (
+              <>
+                {imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => resolvedImage && setLightboxOpen(true)}
+                    className="block rounded-xl overflow-hidden"
+                  >
+                    {resolvedImage ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={resolvedImage} alt="Chat photo" className="rounded-xl max-w-[240px] max-h-[280px] object-cover" />
+                    ) : (
+                      <div className="w-[240px] h-[160px] bg-gray-200 dark:bg-slate-600 animate-pulse rounded-xl" />
+                    )}
+                  </button>
                 )}
-                <Image
-                  src={imageUrl}
-                  alt="Chat image"
-                  width={240}
-                  height={0}
-                  style={{ height: 'auto' }}
-                  className={`rounded-xl max-w-[240px] object-contain ${imageLoaded ? '' : 'hidden'}`}
-                  unoptimized
-                  onLoad={() => setImageLoaded(true)}
-                />
-              </button>
+                {content && <MessageBody text={content} own={isOwnMessage} />}
+              </>
             )}
-            {content && <p className="text-sm">{content}</p>}
           </div>
 
           <span className="text-xs text-gray-400 dark:text-slate-500 mt-1">{formattedTime}</span>

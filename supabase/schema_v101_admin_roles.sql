@@ -13,7 +13,7 @@ ALTER TABLE messages REPLICA IDENTITY FULL;
 UPDATE profiles
 SET role = 'creator_admin'
 WHERE id = (
-  SELECT id FROM auth.users WHERE email = 'bhavyat81admin@gmail.com'
+  SELECT id FROM auth.users WHERE email = 'bhavyat81@gmail.com'
 );
 
 -- 4. RPC: Update a user's role (called by admins)

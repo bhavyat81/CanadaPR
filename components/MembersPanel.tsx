@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import UserProfileModal from './UserProfileModal';
+import UserAvatar from './UserAvatar';
 
 interface Member {
   id: string;
   display_name: string;
   avatar_emoji?: string;
+  role?: string;
 }
 
 interface MembersPanelProps {
@@ -52,12 +54,13 @@ export default function MembersPanel({ members }: MembersPanelProps) {
                     }}
                     className="w-full text-left px-4 py-2.5 hover:bg-red-50 dark:hover:bg-slate-700 transition-colors flex items-center gap-2"
                   >
-                    <span className="text-sm text-gray-600 dark:text-slate-400">
-                      👤
-                    </span>
+                    <UserAvatar avatar={member.avatar_emoji} userId={member.id} role={member.role} size={28} />
                     <span className="text-sm font-medium text-gray-800 dark:text-slate-100 truncate">
                       {member.display_name}
                     </span>
+                    {(member.role === 'admin' || member.role === 'creator_admin') && (
+                      <span className="text-[10px] bg-red-600 text-white rounded-full px-1.5 py-0.5">Admin</span>
+                    )}
                   </button>
                 ))
               )}

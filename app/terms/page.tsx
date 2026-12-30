@@ -5,7 +5,7 @@ export default function TermsPage() {
   return (
     <main className="max-w-xl mx-auto px-4 py-12">
       <h1 className="text-3xl font-bold mb-8">Terms of Service</h1>
-      <p>Welcome to <strong>Canada PR Chat</strong>! By using this app, you agree to these terms.</p>
+      <p>Welcome to <strong>Canada Chat</strong>! By using this app, you agree to these terms.</p>
       <h2 className="text-xl font-semibold mt-8 mb-2">Purpose</h2>
       <p>This platform lets Canada PR applicants chat and share their application journey. It is <strong>not</strong> an official government resource or legal advice service.</p>
       <h2 className="text-xl font-semibold mt-8 mb-2">User Conduct</h2>

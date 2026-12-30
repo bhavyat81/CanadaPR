@@ -1,9 +1,13 @@
+export type PRCategoryStatus = "active" | "archived";
+
 export type PRCategory = {
   value: string;
   label: string;
   shortLabel: string;
   description: string;
   icon: string;
+  status: PRCategoryStatus;
+  archiveNote?: string;
 };
 
 export const PR_CATEGORIES: PRCategory[] = [
@@ -13,6 +17,7 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "FSW",
     description: "Express Entry - Federal Skilled Worker (FSW)",
     icon: "🎯",
+    status: "active",
   },
   {
     value: "ee-fst",
@@ -20,6 +25,7 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "FST",
     description: "Express Entry - Federal Skilled Trades (FST)",
     icon: "🔧",
+    status: "active",
   },
   {
     value: "ee-cec",
@@ -27,6 +33,55 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "CEC",
     description: "Express Entry - Canadian Experience Class (CEC)",
     icon: "🍁",
+    status: "active",
+  },
+  {
+    value: "ee-french",
+    label: "Express Entry - French-language proficiency",
+    shortLabel: "EE French",
+    description: "Express Entry category-based selection: French-language proficiency",
+    icon: "🇫🇷",
+    status: "active",
+  },
+  {
+    value: "ee-healthcare",
+    label: "Express Entry - Healthcare and social services",
+    shortLabel: "EE Health",
+    description: "Express Entry category-based selection: healthcare and social services",
+    icon: "🩺",
+    status: "active",
+  },
+  {
+    value: "ee-stem",
+    label: "Express Entry - STEM occupations",
+    shortLabel: "EE STEM",
+    description: "Express Entry category-based selection: STEM occupations",
+    icon: "🔬",
+    status: "active",
+  },
+  {
+    value: "ee-trades",
+    label: "Express Entry - Trade occupations",
+    shortLabel: "EE Trades",
+    description: "Express Entry category-based selection: trade occupations",
+    icon: "🛠️",
+    status: "active",
+  },
+  {
+    value: "ee-education",
+    label: "Express Entry - Education occupations",
+    shortLabel: "EE Education",
+    description: "Express Entry category-based selection: education occupations",
+    icon: "📚",
+    status: "active",
+  },
+  {
+    value: "ee-transport",
+    label: "Express Entry - Transport occupations",
+    shortLabel: "EE Transport",
+    description: "Express Entry category-based selection: transport occupations",
+    icon: "✈️",
+    status: "active",
   },
   {
     value: "pnp",
@@ -34,6 +89,7 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "PNP",
     description: "Provincial Nominee Program (PNP)",
     icon: "🏛️",
+    status: "active",
   },
   {
     value: "family-spousal",
@@ -41,6 +97,7 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "Spousal",
     description: "Family Sponsorship - Spousal/Partner",
     icon: "💍",
+    status: "active",
   },
   {
     value: "family-pgp",
@@ -48,6 +105,8 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "PGP",
     description: "Family Sponsorship - Parent & Grandparent",
     icon: "👨‍👩‍👧",
+    status: "archived",
+    archiveNote: "IRCC paused new PGP intake. Existing groups stay available.",
   },
   {
     value: "aip",
@@ -55,6 +114,7 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "AIP",
     description: "Atlantic Immigration Program (AIP)",
     icon: "🌊",
+    status: "active",
   },
   {
     value: "rnip",
@@ -62,6 +122,24 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "RNIP",
     description: "Rural & Northern Immigration Pilot (RNIP)",
     icon: "🌲",
+    status: "archived",
+    archiveNote: "RNIP closed on August 31, 2024. Existing groups stay available.",
+  },
+  {
+    value: "rcip",
+    label: "Rural Community Immigration Pilot (RCIP)",
+    shortLabel: "RCIP",
+    description: "Rural Community Immigration Pilot, transitioning to the Rural Community Immigration Program",
+    icon: "🏡",
+    status: "active",
+  },
+  {
+    value: "fcip",
+    label: "Francophone Community Immigration Pilot (FCIP)",
+    shortLabel: "FCIP",
+    description: "Francophone Community Immigration Pilot",
+    icon: "🗣️",
+    status: "active",
   },
   {
     value: "caregiver",
@@ -69,6 +147,8 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "Caregiver",
     description: "Caregiver Pathways",
     icon: "❤️",
+    status: "archived",
+    archiveNote: "Caregiver and Home Care Worker pilots are closed to new applications. Existing groups stay available.",
   },
   {
     value: "startup",
@@ -76,6 +156,8 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "Start-Up",
     description: "Start-Up Visa",
     icon: "🚀",
+    status: "archived",
+    archiveNote: "Start-Up Visa intake is paused. Existing groups stay available.",
   },
   {
     value: "quebec",
@@ -83,6 +165,7 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "Quebec",
     description: "Quebec Skilled Worker (CSQ)",
     icon: "⚜️",
+    status: "active",
   },
   {
     value: "self-employed",
@@ -90,6 +173,8 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "Self-Employed",
     description: "Self-Employed Program",
     icon: "💼",
+    status: "archived",
+    archiveNote: "Self-Employed intake remains paused. Existing groups stay available.",
   },
   {
     value: "other",
@@ -97,8 +182,16 @@ export const PR_CATEGORIES: PRCategory[] = [
     shortLabel: "Other",
     description: "Other",
     icon: "🌐",
+    status: "active",
   },
 ];
+
+export const ACTIVE_PR_CATEGORIES = PR_CATEGORIES.filter((category) => category.status === "active");
+export const ARCHIVED_PR_CATEGORIES = PR_CATEGORIES.filter((category) => category.status === "archived");
+
+export function isArchivedCategory(category: string): boolean {
+  return PR_CATEGORIES.find((item) => item.value === category)?.status === "archived";
+}
 
 // --- Visa Offices ---
 export const VISA_OFFICE_STEPS: string[] = ['PVO (Inland)', 'SVO (Inland)'];

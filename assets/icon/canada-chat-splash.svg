@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2732" height="2732" viewBox="0 0 2732 2732" role="img" aria-label="Canada Chat splash">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="2732" y2="2732" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F03A43"/>
+      <stop offset="0.5" stop-color="#EB2D37"/>
+      <stop offset="1" stop-color="#D42630"/>
+    </linearGradient>
+    <filter id="cShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#7A1218" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+
+  <rect width="2732" height="2732" fill="url(#bg)"/>
+
+  <g transform="translate(1366 1366) scale(1.28) translate(-512 -512)">
+    <g filter="url(#cShadow)">
+      <path fill="#FFFFFF" d="
+        M 352 708
+        C 330 742 300 792 274 856
+        C 262 884 292 902 312 880
+        C 348 840 386 800 424 768
+        C 400 752 376 732 352 708
+        Z"/>
+      <path d="M 708 318
+               A 248 248 0 1 0 708 706"
+            fill="none"
+            stroke="#FFFFFF"
+            stroke-width="108"
+            stroke-linecap="round"/>
+    </g>
+    <g transform="translate(678 508) scale(0.054)">
+      <path fill="#FFFFFF" d="m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z"/>
+    </g>
+  </g>
+</svg>

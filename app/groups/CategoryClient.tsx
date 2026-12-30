@@ -15,6 +15,7 @@ export default function CategoryClient() {
 
   const category = searchParams.get('cat') ?? '';
   const decodedCategory = decodeURIComponent(category);
+  const province = searchParams.get('province');
 
   const categoryInfo = PR_CATEGORIES.find((c) => c.value === decodedCategory);
 
@@ -214,8 +215,8 @@ export default function CategoryClient() {
     : `${decodedCategory} Groups`;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 py-6 px-4">
-      <div className="max-w-4xl mx-auto">
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28">
+      <div className="max-w-md mx-auto">
         <div className="mb-6">
           <button
             onClick={() => router.push('/groups')}
@@ -224,7 +225,15 @@ export default function CategoryClient() {
             ← Back to Categories
           </button>
         </div>
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100 mb-2">{pageTitle}</h1>
+        <h1 className="text-[28px] font-bold tracking-tight text-gray-900 dark:text-slate-100 mb-2">{province ? `${province} · ${pageTitle}` : pageTitle}</h1>
+        {decodedCategory === 'pnp' && (
+          <p className="text-[14px] text-gray-500 mb-3">Existing PNP groups stay together. Choosing a province does not move members.</p>
+        )}
+        {categoryInfo?.status === 'archived' && (
+          <p className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded-lg px-3 py-2 mb-4">
+            {categoryInfo.archiveNote ?? 'This stream is archived. Existing groups and messages are unchanged.'}
+          </p>
+        )}
         <p className="text-sm font-semibold text-gray-600 dark:text-slate-300 mb-5">
           📅 Application Filing Month
         </p>
@@ -242,7 +251,7 @@ export default function CategoryClient() {
                   <span className="text-gray-500 dark:text-slate-400 text-base">{expanded ? '▲' : '▼'}</span>
                 </button>
                 {expanded && (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 bg-gray-50 dark:bg-slate-900">
+                  <div className="bg-white dark:bg-slate-800 divide-y divide-gray-100">
                     {monthsByYear[year].map((month) => (
                       <GroupCard
                         key={month}

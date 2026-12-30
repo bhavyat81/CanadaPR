@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Canada PR Chat</string>
+	<string>Canada Chat</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,13 +15,24 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>Canada Chat</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.bhavyat.canadapr</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>canadachat</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIBackgroundModes</key>
@@ -52,8 +63,10 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Canada PR Chat needs camera access to take photos for your vault and chat messages.</string>
+	<string>Canada Chat needs camera access to take photos for your vault and chat messages.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Canada PR Chat needs access to your photo library to share images in chat and save documents to your vault.</string>
+	<string>Canada Chat needs access to your photo library to share images in chat and save documents to your vault.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Canada Chat needs permission to save chat photos to your library.</string>
 </dict>
 </plist>

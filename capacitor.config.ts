@@ -3,7 +3,7 @@ import { KeyboardResize } from '@capacitor/keyboard';
 
 const config: CapacitorConfig = {
   appId: 'com.bhavyat.canadapr',
-  appName: 'Canada PR Chat',
+  appName: 'Canada Chat',
   webDir: 'out',
   server: {
     androidScheme: 'https',
@@ -13,13 +13,13 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: {
       launchShowDuration: 2000,
-      backgroundColor: '#DC2626',
+      backgroundColor: '#D42630',
       showSpinner: false,
       launchAutoHide: false,
     },
     StatusBar: {
       style: 'LIGHT',
-      backgroundColor: '#DC2626',
+      backgroundColor: '#D42630',
       overlaysWebView: false,
     },
     Keyboard: {

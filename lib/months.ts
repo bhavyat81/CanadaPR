@@ -11,7 +11,7 @@ export interface MonthOption {
 /** Generate month options from January 2024 to December 2026 */
 export const generateMonths = (): MonthOption[] => {
   const months: MonthOption[] = [];
-  for (let year = 2024; year <= 2026; year++) {
+  for (let year = 2024; year <= 2027; year++) {
     for (let month = 1; month <= 12; month++) {
       months.push({
         value: `${year}-${String(month).padStart(2, '0')}`,
