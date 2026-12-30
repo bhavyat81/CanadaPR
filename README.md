@@ -10,6 +10,8 @@ We don't provide legal or immigration advice. We just create groups so people ca
 
 Before releasing v1.2.0, run `supabase/schema_v120_canada_chat_v2.sql` in the Supabase SQL editor. The migration is additive and does not delete existing users, groups, or messages.
 
+Before releasing v1.3.0, run `supabase/schema_v125_premium_dms_pria.sql`. It is additive. Live 1.2.2 clients keep working because they omit `client_app_version`, so the daily message cap does not apply to them.
+
 ## Screenshots
 
 > _Add screenshots here after deploying the app_
@@ -119,7 +121,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Roadmap
 
-- [ ] Direct messaging between users
+- [x] Direct messaging between users (Premium can start; free members can reply)
 - [ ] Push notifications for new messages
 - [ ] File/image sharing in chat
 - [ ] User avatars

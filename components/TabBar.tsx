@@ -3,20 +3,23 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, Home, Settings, Shield, Users } from 'lucide-react';
+import { Bell, Home, MessageCircle, Settings, Shield, Users } from 'lucide-react';
 import { useAuth } from './AuthProvider';
+import { useLanguage } from './LanguageProvider';
 import { supabase } from '@/lib/supabase';
 import { isAllowlistedAdminEmail } from '@/lib/admin';
 
 const BASE_TABS = [
-  { href: '/welcome', label: 'Home', icon: Home },
-  { href: '/groups', label: 'Groups', icon: Users },
-  { href: '/updates', label: 'Updates', icon: Bell },
-  { href: '/settings', label: 'Settings', icon: Settings },
+  { href: '/welcome', labelKey: 'home', icon: Home },
+  { href: '/groups', labelKey: 'groups', icon: Users },
+  { href: '/messages', labelKey: 'messages', icon: MessageCircle },
+  { href: '/updates', labelKey: 'updates', icon: Bell },
+  { href: '/settings', labelKey: 'settings', icon: Settings },
 ] as const;
 
 export default function TabBar() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const pathname = usePathname();
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -30,10 +33,10 @@ export default function TabBar() {
     });
   }, [user]);
 
-  if (!user || pathname.startsWith('/chat')) return null;
+  if (!user || pathname.startsWith('/chat') || pathname.startsWith('/messages/thread')) return null;
 
   const tabs = isAdmin
-    ? [...BASE_TABS, { href: '/admin', label: 'Admin', icon: Shield }]
+    ? [...BASE_TABS, { href: '/admin', labelKey: 'admin' as const, icon: Shield }]
     : [...BASE_TABS];
 
   return (
@@ -42,7 +45,7 @@ export default function TabBar() {
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="Primary"
     >
-      <div className={`grid ${tabs.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>
+      <div className={`grid ${tabs.length === 6 ? 'grid-cols-6' : 'grid-cols-5'}`}>
         {tabs.map((tab) => {
           const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
           const Icon = tab.icon;
@@ -50,14 +53,14 @@ export default function TabBar() {
             <Link
               key={tab.href}
               href={tab.href}
-              className={`min-h-[58px] flex flex-col items-center justify-center gap-0.5 text-[11px] ${
+              className={`min-h-[58px] flex flex-col items-center justify-center gap-0.5 text-[10px] ${
                 active ? 'text-red-600 font-semibold' : 'text-gray-500 dark:text-slate-400 font-medium'
               }`}
             >
-              <span className={`inline-flex items-center justify-center w-12 h-7 rounded-full ${active ? 'bg-red-50 dark:bg-red-950' : ''}`}>
+              <span className={`inline-flex items-center justify-center w-10 h-7 rounded-full ${active ? 'bg-red-50 dark:bg-red-950' : ''}`}>
                 <Icon className="w-5 h-5" strokeWidth={1.8} />
               </span>
-              {tab.label}
+              {t(tab.labelKey)}
             </Link>
           );
         })}

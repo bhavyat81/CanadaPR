@@ -60,8 +60,10 @@ export function parentRoute(pathname: string, search: string): string {
     return '/welcome/';
   }
 
-  if (path.startsWith('/tips') || path.startsWith('/help')) return '/settings/';
-  if (path.startsWith('/journey')) return '/welcome/';
+  if (path.startsWith('/tips') || path.startsWith('/help') || path.startsWith('/premium')) return '/settings/';
+  if (path.startsWith('/journey') || path.startsWith('/pria')) return '/welcome/';
+  if (path.startsWith('/messages/thread')) return '/messages/';
+  if (path.startsWith('/messages')) return '/welcome/';
 
   if (
     path.startsWith('/admin') ||

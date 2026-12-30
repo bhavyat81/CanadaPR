@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import UserProfileModal from './UserProfileModal';
 import UserAvatar from './UserAvatar';
+import PremiumBadge from './PremiumBadge';
+import { fetchPremiumUserIds } from '@/lib/premium';
+import { useAuth } from './AuthProvider';
 
 interface Member {
   id: string;
@@ -16,8 +19,14 @@ interface MembersPanelProps {
 }
 
 export default function MembersPanel({ members }: MembersPanelProps) {
+  const { user } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [premiumIds, setPremiumIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    fetchPremiumUserIds(members.map((member) => member.id)).then(setPremiumIds);
+  }, [members]);
 
   const sorted = [...members].sort((a, b) =>
     a.display_name.localeCompare(b.display_name)
@@ -58,6 +67,7 @@ export default function MembersPanel({ members }: MembersPanelProps) {
                     <span className="text-sm font-medium text-gray-800 dark:text-slate-100 truncate">
                       {member.display_name}
                     </span>
+                    {premiumIds.has(member.id) && <PremiumBadge compact />}
                     {(member.role === 'admin' || member.role === 'creator_admin') && (
                       <span className="text-[10px] bg-red-600 text-white rounded-full px-1.5 py-0.5">Admin</span>
                     )}
@@ -74,6 +84,7 @@ export default function MembersPanel({ members }: MembersPanelProps) {
           userId={selectedUserId}
           isOpen={true}
           onClose={() => setSelectedUserId(null)}
+          currentUserId={user?.id}
         />
       )}
     </>
