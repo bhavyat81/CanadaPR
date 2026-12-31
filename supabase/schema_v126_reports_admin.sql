@@ -8,7 +8,7 @@
 -- ---------------------------------------------------------------------------
 -- 1. Account-tied premium view (same rows as premium_entitlements)
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE VIEW user_premium AS
+CREATE OR REPLACE VIEW user_premium WITH (security_invoker = true) AS
 SELECT
   user_id,
   is_premium,

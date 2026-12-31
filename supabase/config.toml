@@ -1,0 +1,13 @@
+# RevenueCat authenticates with the REVENUECAT_WEBHOOK_AUTH Authorization header.
+# The other functions keep the default Supabase JWT verification.
+[functions.revenuecat-webhook]
+verify_jwt = false
+
+[functions.sync-purchase]
+verify_jwt = true
+
+[functions.assign-gift]
+verify_jwt = true
+
+[functions.pria-chat]
+verify_jwt = true

@@ -65,8 +65,12 @@ Deno.serve(async (req) => {
     && existing?.expires_at
     && new Date(existing.expires_at) > new Date();
 
-  // A restore/sync must not wipe a still-active gifted month.
-  if (premiumActive || !giftStillActive) {
+  const adminStillActive = existing?.source === 'admin'
+    && existing?.is_premium
+    && (!existing.expires_at || new Date(existing.expires_at) > new Date());
+
+  // A restore/sync must not wipe still-active gifted or admin-granted Premium.
+  if (premiumActive || (!giftStillActive && !adminStillActive)) {
     await admin.rpc('apply_verified_entitlement', {
       p_user_id: user.id,
       p_is_premium: premiumActive,

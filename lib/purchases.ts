@@ -18,7 +18,7 @@ export interface StoreProductInfo {
   kind: PurchaseKind;
 }
 
-const IOS_KEY = process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY || '';
+const IOS_KEY = process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY || 'appl_LuxPwVQZMlbWqtIbstKjHBeMkvI';
 
 let configuredFor: string | null = null;
 

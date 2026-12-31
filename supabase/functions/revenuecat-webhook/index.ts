@@ -25,6 +25,8 @@ type RcEvent = {
   original_transaction_id?: string;
   expiration_at_ms?: number | null;
   transferred_from?: string[];
+  cancel_reason?: string | null;
+  price?: number | null;
 };
 
 Deno.serve(async (req) => {
@@ -39,6 +41,10 @@ Deno.serve(async (req) => {
   const userId = event.app_user_id;
   const productId = event.product_id ?? '';
   const type = event.type ?? '';
+
+  if (type === 'TEST') {
+    return new Response('ok', { status: 200 });
+  }
 
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL') ?? '',
@@ -66,6 +72,24 @@ Deno.serve(async (req) => {
 
   const expiredTypes = new Set(['EXPIRATION', 'CANCELLATION']);
   const refundTypes = new Set(['REFUND', 'REFUND_REVERSED']);
+
+  // Turning off auto-renewal keeps access until the paid period ends.
+  // RevenueCat sends EXPIRATION when that period ends.
+  const refunded = type === 'REFUND' || (
+    type === 'CANCELLATION' && (
+      event.cancel_reason === 'CUSTOMER_SUPPORT'
+      || (typeof event.price === 'number' && event.price < 0)
+    )
+  );
+  if (
+    type === 'CANCELLATION'
+    && !refunded
+    && (PREMIUM_PRODUCTS.has(productId) || productId === SUPPORTER_PRODUCT)
+    && event.expiration_at_ms
+    && event.expiration_at_ms > Date.now()
+  ) {
+    return new Response('ok', { status: 200 });
+  }
 
   if (PREMIUM_PRODUCTS.has(productId)) {
     const active = !expiredTypes.has(type) && type !== 'REFUND';
@@ -97,7 +121,7 @@ Deno.serve(async (req) => {
     });
   }
 
-  if (productId === GIFT_PRODUCT && type === 'REFUND') {
+  if (productId === GIFT_PRODUCT && refunded) {
     await supabase
       .from('premium_gifts')
       .update({ status: 'refunded' })
