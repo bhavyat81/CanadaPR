@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, Calculator, Megaphone, Search, Settings, Users } from 'lucide-react';
+import { Bell, Calculator, Heart, Megaphone, MessageCircle, Search, Settings, Sparkles, Users } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
 import { initPushNotifications } from '@/lib/pushNotifications';
 import { getCategoryLabel } from '@/lib/categories';
 import { formatMonth } from '@/lib/months';
-import { DISCLAIMER_TEXT } from '@/lib/disclaimer';
 import GroupAvatar from '@/components/GroupAvatar';
 import { chatHref } from '@/lib/navigation';
 import { resolvePrimaryGroupKey } from '@/lib/primaryGroup';
@@ -53,6 +53,7 @@ function formatNoteDate(value: string) {
 export default function WelcomePage() {
   const { user, loading: authLoading, error: authError } = useAuth();
   const router = useRouter();
+  const { t } = useI18n();
   const [displayName, setDisplayName] = useState('');
   const [profileError, setProfileError] = useState<string | null>(null);
   const [groups, setGroups] = useState<JoinedGroup[]>([]);
@@ -209,6 +210,24 @@ export default function WelcomePage() {
   return (
     <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="w-full max-w-md mx-auto space-y-5">
+        <p className="text-[22px] font-bold text-gray-900 dark:text-slate-100 px-1 truncate">{t('hello')}, {displayName}</p>
+
+        <a
+          href="mailto:bhavyat81@gmail.com?subject=Advertising%20on%20Canada%20Chat"
+          className="block rounded-2xl overflow-hidden border border-red-100 dark:border-red-900 bg-white dark:bg-slate-800 shadow-sm"
+        >
+          <div className="bg-[#B3121C] text-white px-5 py-6 min-h-[148px] flex flex-col justify-end">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-white/70">
+              <Megaphone className="w-3.5 h-3.5" strokeWidth={1.8} />
+              {t('adSlot')}
+            </span>
+            <span className="mt-2 block text-[24px] font-bold leading-tight">{t('getAdHere')}</span>
+            <span className="mt-1 block text-[14px] text-white/80 leading-relaxed">
+              {t('adBody')}
+            </span>
+          </div>
+        </a>
+
         <section className="rounded-2xl bg-[#B3121C] text-white p-5 shadow-sm">
           <p className="text-[11px] font-semibold tracking-[0.14em] text-white/70">
             {primary ? '★ PRIMARY GROUP' : 'LATEST IN YOUR GROUP'}
@@ -238,17 +257,17 @@ export default function WelcomePage() {
               onClick={() => (primary ? openGroup(primary.group_key) : router.push('/groups'))}
               className="w-full min-h-[48px] rounded-full bg-white text-[#B3121C] font-semibold"
             >
-              {primary ? 'Open chat' : 'Find my group'}
+              {primary ? t('openChat') : t('findGroup')}
             </button>
           </div>
         </section>
 
         <section className="grid grid-cols-4 gap-2">
           {[
-            { label: 'My groups', icon: Users, href: '/groups' },
-            { label: 'Find my stream', icon: Search, href: '/profile' },
-            { label: 'CRS calculator', icon: Calculator, href: '/calculator' },
-            { label: 'How to use', icon: Search, href: '/help' },
+            { label: t('myGroups'), icon: Users, href: '/groups' },
+            { label: t('directMessages'), icon: MessageCircle, href: '/messages' },
+            { label: t('askPria'), icon: Sparkles, href: '/pria' },
+            { label: t('howToUse'), icon: Search, href: '/help' },
           ].map((tile) => {
             const Icon = tile.icon;
             return (
@@ -306,7 +325,7 @@ export default function WelcomePage() {
 
         <section>
           <div className="flex items-center justify-between mb-2 px-1">
-            <h2 className="text-[21px] font-bold text-gray-900 dark:text-slate-100">Your groups</h2>
+            <h2 className="text-[21px] font-bold text-gray-900 dark:text-slate-100">{t('yourGroups')}</h2>
             <div className="flex items-center gap-2">
               <button onClick={() => router.push('/groups')} className="min-h-[44px] text-[15px] text-red-600 font-semibold">
                 See all
@@ -409,7 +428,7 @@ export default function WelcomePage() {
 
         <section>
           <div className="flex items-center justify-between mb-2 px-1">
-            <h2 className="text-[21px] font-bold text-gray-900 dark:text-slate-100">Latest updates</h2>
+            <h2 className="text-[21px] font-bold text-gray-900 dark:text-slate-100">{t('latestUpdates')}</h2>
             <button onClick={() => router.push('/updates')} className="min-h-[44px] text-[15px] text-red-600 font-semibold">
               See all
             </button>
@@ -441,32 +460,24 @@ export default function WelcomePage() {
           </div>
         </section>
 
-        <a
-          href="mailto:bhavyat81@gmail.com?subject=Advertising%20on%20Canada%20Chat"
-          className="block rounded-2xl border border-dashed border-gray-300 dark:border-slate-600 bg-white/70 dark:bg-slate-800/80 px-4 py-4"
+        <button
+          onClick={() => router.push('/support')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl border border-black/[0.04] shadow-sm p-4 text-left flex items-center gap-3"
         >
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-gray-400">
-            <Megaphone className="w-3.5 h-3.5" strokeWidth={1.8} />
-            AD SLOT
+          <span className="w-10 h-10 rounded-full bg-red-50 text-red-600 inline-flex items-center justify-center">
+            <Heart className="w-5 h-5" strokeWidth={1.8} />
           </span>
-          <span className="mt-2 flex items-start gap-3">
-            <span className="w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-200 inline-flex items-center justify-center flex-shrink-0">
-              <Megaphone className="w-5 h-5" strokeWidth={1.8} />
-            </span>
-            <span>
-              <span className="block text-[16px] font-semibold text-gray-900 dark:text-slate-100">Get your ad here</span>
-              <span className="block text-[13px] text-gray-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Reach thousands of Canada PR applicants. Contact bhavyat81@gmail.com for the opportunity.
-              </span>
-            </span>
+          <span>
+            <span className="block text-[16px] font-semibold text-gray-900 dark:text-slate-100">{t('support')}</span>
+            <span className="block text-[13px] text-gray-500">{t('supportTitle')}</span>
           </span>
-        </a>
+        </button>
 
-        <p className="text-[12px] leading-relaxed text-gray-400 text-center px-3 pb-2">{DISCLAIMER_TEXT}</p>
+        <p className="text-[12px] leading-relaxed text-gray-400 text-center px-3 pb-2">{t('disclaimer')}</p>
       </div>
 
       {confirmHideAll && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4">
+        <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center px-4 pb-[calc(76px+env(safe-area-inset-bottom))]">
           <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 w-full max-w-sm">
             <h2 className="text-[18px] font-bold">Remove all from Home?</h2>
             <p className="text-[14px] text-gray-500 mt-2">This only hides the list on Home. You stay in every group, and chats remain available from Groups.</p>

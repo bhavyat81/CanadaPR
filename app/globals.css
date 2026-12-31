@@ -49,12 +49,18 @@ body {
 
 /* Page fade-in animation */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 .page-fade-in {
   animation: fadeIn 0.3s ease-out both;
+}
+
+/* Keep the resting state free of transform so position:fixed sheets
+   stay relative to the viewport and are not trapped under the tab bar. */
+.page-fade-in {
+  transform: none;
 }
 
 .chat-wallpaper {

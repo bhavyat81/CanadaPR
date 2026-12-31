@@ -15,7 +15,7 @@ export default function UserStatusModal({
 }: UserStatusModalProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-4 pb-[calc(76px+env(safe-area-inset-bottom))]"
       onClick={onClose}
     >
       <div

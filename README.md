@@ -10,6 +10,27 @@ We don't provide legal or immigration advice. We just create groups so people ca
 
 Before releasing v1.2.0, run `supabase/schema_v120_canada_chat_v2.sql` in the Supabase SQL editor. The migration is additive and does not delete existing users, groups, or messages.
 
+## Deploy Canada Chat 1.3.0 (build 11)
+
+Live 1.2.2 users stay on the current App Store build. These steps are additive.
+
+1. In the Supabase SQL editor for project `uallugdsuphdpbqkhzer`, run `supabase/schema_v125_premium_dms_support.sql`.
+2. Then run `supabase/schema_v126_reports_admin.sql`.
+3. Deploy the edge functions:
+   - `revenuecat-webhook`
+   - `sync-purchase`
+   - `assign-gift`
+   - `pria-chat`
+4. Set Supabase secrets:
+   - `REVENUECAT_SECRET_API_KEY`
+   - `REVENUECAT_WEBHOOK_AUTH` (same value as the RevenueCat webhook Authorization header)
+   - optional `PRIA_AI_API_KEY`, `PRIA_AI_BASE_URL`, `PRIA_AI_MODEL`
+5. Set the iOS app build env `NEXT_PUBLIC_REVENUECAT_IOS_KEY` to the RevenueCat public iOS SDK key.
+6. In RevenueCat, keep `appUserID` equal to the Supabase user id. Point the webhook at `https://uallugdsuphdpbqkhzer.supabase.co/functions/v1/revenuecat-webhook`.
+7. Build 1.3.0 (10) for TestFlight. Do not replace the live 1.2.2 review build until you are ready.
+
+Admin is `bhavyat81@gmail.com` through the existing `admin_allowlist`.
+
 ## Screenshots
 
 > _Add screenshots here after deploying the app_
@@ -85,6 +106,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anonymous/public API key |
+| `NEXT_PUBLIC_REVENUECAT_IOS_KEY` | RevenueCat public iOS SDK key for Apple in-app purchases |
 
 ## Project Structure
 

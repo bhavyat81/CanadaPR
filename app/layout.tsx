@@ -9,6 +9,8 @@ import DisclaimerGate from '@/components/DisclaimerGate';
 import TabBar from '@/components/TabBar';
 import AppMain from '@/components/AppMain';
 import AppBootstrap from '@/components/AppBootstrap';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import { LanguageProvider } from '@/lib/i18n';
 
 export const metadata: Metadata = {
   title: 'Canada Chat',
@@ -41,16 +43,20 @@ export default function RootLayout({
     <html lang="en" className="h-full" suppressHydrationWarning>
       <body className="h-full bg-[#F4F6F6] dark:bg-slate-900 text-gray-900 dark:text-slate-100 flex flex-col">
         <ThemeProvider>
+          <LanguageProvider>
           <AuthProvider>
             <SwipeBackProvider>
               <DisclaimerGate>
                 <AppBootstrap />
                 <Navbar />
-                <AppMain>{children}</AppMain>
+                <AppMain>
+                  <ErrorBoundary>{children}</ErrorBoundary>
+                </AppMain>
                 <TabBar />
               </DisclaimerGate>
             </SwipeBackProvider>
           </AuthProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -36,7 +36,7 @@ export default function TermsAcceptanceModal({ userId, onAccepted }: TermsAccept
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 px-4 pb-[calc(76px+env(safe-area-inset-bottom))]">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="px-6 pt-6 pb-4 border-b">

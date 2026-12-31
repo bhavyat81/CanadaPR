@@ -4,13 +4,13 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
-import { generateMonths } from '@/lib/months';
 import { JOURNEY_STEPS, JOURNEY_STEP_EMOJIS, VISA_OFFICE_STEPS, VISA_OFFICES, formatStepDate, daysSince } from '@/lib/categories';
 import { hapticSuccess, hapticError } from '@/lib/haptics';
 import StreamBrowser from '@/components/StreamBrowser';
+import MonthYearPicker from '@/components/MonthYearPicker';
+import PageBack from '@/components/PageBack';
 import { getCategoryLabel } from '@/lib/categories';
 
-const PR_MONTHS = generateMonths();
 
 
 export default function ProfilePage() {
@@ -77,6 +77,10 @@ export default function ProfilePage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (!prMonth) {
+      setError('Choose your application year and month.');
+      return;
+    }
     setLoading(true);
     setError('');
     setSuccess('');
@@ -161,16 +165,11 @@ export default function ProfilePage() {
       return;
     }
 
-    // Sign out the user
-    const { error: signOutError } = await supabase.auth.signOut();
+    const { signOutApp } = await import('@/lib/session');
+    await signOutApp();
 
     setShowDeleteModal(false);
     setDeleteLoading(false);
-
-    if (signOutError) {
-      setDeleteError('Your data was deleted but we could not sign you out automatically. Please log out manually.');
-      return;
-    }
 
     // Show confirmation message then redirect
     setSuccess(
@@ -192,8 +191,10 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 py-12 px-4 page-fade-in">
-      <div className="max-w-lg mx-auto bg-white dark:bg-slate-800 rounded-2xl shadow-lg dark:shadow-slate-900/50 p-8 border border-transparent dark:border-slate-700">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 py-12 px-4 pb-28 page-fade-in">
+      <div className="max-w-lg mx-auto">
+        <PageBack href="/settings/" />
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg dark:shadow-slate-900/50 p-8 border border-transparent dark:border-slate-700">
         <div className="text-center mb-8">
           <div className="text-5xl mb-2 block mx-auto select-none">👤</div>
           <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Your Profile</h1>
@@ -227,17 +228,8 @@ export default function ProfilePage() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">PR Application Month</label>
-            <select
-              value={prMonth}
-              onChange={(e) => setPrMonth(e.target.value)}
-              required
-              className="w-full border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-3 text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
-            >
-              <option value="">Select your application month</option>
-              {PR_MONTHS.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
+            <MonthYearPicker value={prMonth} onChange={setPrMonth} />
+            {!prMonth && <p className="text-xs text-gray-500 mt-2">Choose a year, then a month.</p>}
           </div>
 
           <div>
@@ -269,7 +261,7 @@ export default function ProfilePage() {
             <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-3">
               PR Journey Milestones <span className="text-gray-400 font-normal">(tap a milestone to set its value)</span>
             </label>
-            <div className="flex flex-col divide-y divide-gray-100 dark:divide-slate-700 bg-gray-50 dark:bg-slate-700/50 rounded-xl border border-gray-200 dark:border-slate-600 overflow-hidden">
+            <div className="flex flex-col divide-y divide-gray-100 dark:divide-slate-700 bg-gray-50 dark:bg-slate-700/50 rounded-xl border border-gray-200 dark:border-slate-600">
               {JOURNEY_STEPS.map((step) => {
                 const isVisaOfficeStep = VISA_OFFICE_STEPS.includes(step);
                 return (
@@ -295,7 +287,7 @@ export default function ProfilePage() {
                               value={stepDates[step] || ''}
                               onChange={(e) => handleStepDate(step, e.target.value)}
                               autoFocus
-                              className="flex-1 border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                              className="flex-1 min-h-[44px] border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-[16px] text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
                             >
                               <option value="">Select visa office</option>
                               {VISA_OFFICES.map((office) => (
@@ -308,7 +300,7 @@ export default function ProfilePage() {
                               value={stepDates[step] || ''}
                               onChange={(e) => handleStepDate(step, e.target.value)}
                               autoFocus
-                              className="flex-1 border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                              className="flex-1 min-h-[44px] border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-[16px] text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
                             />
                           )}
                           {stepDates[step] && (
@@ -356,11 +348,12 @@ export default function ProfilePage() {
           </button>
         </div>
       </div>
+      </div>
 
 
       {/* Delete Account Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center px-4 z-50">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center px-4 z-[70] pb-[calc(76px+env(safe-area-inset-bottom))]">
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-8 w-full max-w-md border border-transparent dark:border-slate-700">
             <div className="text-center mb-6">
               <div className="text-4xl mb-3">⚠️</div>

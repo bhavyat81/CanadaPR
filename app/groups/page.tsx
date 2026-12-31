@@ -92,6 +92,7 @@ function GroupsBrowser() {
       const earliest = foundYears.size ? Math.min(...foundYears) : currentYear;
       const list: number[] = [];
       for (let value = currentYear; value >= earliest; value -= 1) list.push(value);
+      if (list.length === 0) list.push(currentYear);
       setYears(list);
       setMonthCounts(nextMonthCounts);
       setLoadingData(false);
@@ -123,14 +124,15 @@ function GroupsBrowser() {
   };
 
   const confirmJoin = async () => {
-    if (!user || !pendingMonth || !activeCategory) return;
+    const category = monthCategory || activeCategory;
+    if (!user || !pendingMonth || !category) return;
     setJoining(true);
-    const key = `${activeCategory}:${pendingMonth}`;
+    const key = `${category}:${pendingMonth}`;
     const { error } = await supabase.from('group_members').insert({ user_id: user.id, group_key: key });
     setJoining(false);
     if (error && error.code !== '23505') return;
     setPendingMonth(null);
-    router.push(chatHref(activeCategory, pendingMonth));
+    router.push(chatHref(category, pendingMonth));
   };
 
   const monthCategory = useMemo(() => {
@@ -146,11 +148,11 @@ function GroupsBrowser() {
 
   if (!hasPrApplicationDate) {
     return (
-      <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 flex items-center justify-center px-4 pb-[calc(76px+env(safe-area-inset-bottom))]">
         <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md">
           <h2 className="text-xl font-bold mb-3">One quick step before joining</h2>
           <p className="text-sm text-gray-500 mb-4">Tell us when you submitted your PR application.</p>
-          <input type="date" value={selectedDate} max={new Date().toISOString().split('T')[0]} onChange={(e) => setSelectedDate(e.target.value)} className="w-full border rounded-lg px-3 py-2 mb-4 bg-white dark:bg-slate-700" />
+          <input type="date" value={selectedDate} max={new Date().toISOString().split('T')[0]} onChange={(e) => setSelectedDate(e.target.value)} className="w-full min-h-[48px] border rounded-lg px-3 py-2 mb-4 bg-white dark:bg-slate-700 text-[16px]" />
           {saveDateError && <p className="text-sm text-red-600 mb-3">{saveDateError}</p>}
           <button onClick={handleSavePrDate} disabled={!selectedDate || savingDate} className="w-full min-h-[48px] rounded-full bg-red-600 text-white font-semibold disabled:opacity-50">Continue</button>
         </div>
@@ -221,6 +223,7 @@ function GroupsBrowser() {
             {years.map((item) => (
               <button
                 key={item}
+                type="button"
                 onClick={() => router.push(groupsHref({ section, cat: activeCategory || cat, year: String(item) }))}
                 className="w-full min-h-[56px] px-4 text-left text-[16px] font-semibold text-gray-900 dark:text-slate-100"
               >
@@ -238,6 +241,7 @@ function GroupsBrowser() {
               return (
                 <button
                   key={month}
+                  type="button"
                   onClick={() => openMonth(month, monthCategory || activeCategory)}
                   className="min-h-[84px] rounded-2xl bg-white dark:bg-slate-800 border border-black/[0.04] px-2 py-3 text-center"
                 >
@@ -255,8 +259,8 @@ function GroupsBrowser() {
       </div>
 
       {pendingMonth && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-end justify-center">
-          <div className="bg-white dark:bg-slate-800 rounded-t-2xl w-full max-w-md p-5 pb-[calc(20px+env(safe-area-inset-bottom))]">
+        <div className="fixed inset-0 z-[70] bg-black/40 flex items-end justify-center">
+          <div className="bg-white dark:bg-slate-800 rounded-t-2xl w-full max-w-md p-5 pb-[calc(88px+env(safe-area-inset-bottom))]">
             <h2 className="text-[20px] font-bold">Join this group?</h2>
             <p className="text-[14px] text-gray-500 mt-2">You are not a member yet. Join to open the chat.</p>
             <div className="flex gap-3 mt-4">

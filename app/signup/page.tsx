@@ -63,6 +63,7 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center px-4" style={{ paddingBottom: keyboardHeight }}>
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg p-8 w-full max-w-md">
+        <Link href="/login/" className="inline-flex min-h-[44px] items-center text-red-600 font-semibold">← Back</Link>
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
             <Image src="/logo.png" alt="Canada Chat" width={96} height={96} className="shadow-lg rounded-2xl" />

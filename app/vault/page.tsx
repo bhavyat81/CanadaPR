@@ -200,7 +200,7 @@ export default function VaultPage() {
 
       {/* Delete Confirmation Modal */}
       {deleteId && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] px-4 pb-[calc(76px+env(safe-area-inset-bottom))]">
           <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 max-w-sm w-full shadow-xl">
             <h3 className="font-bold text-gray-800 dark:text-slate-100 text-lg mb-2">Delete Photo?</h3>
             <p className="text-gray-500 dark:text-slate-400 text-sm mb-5">

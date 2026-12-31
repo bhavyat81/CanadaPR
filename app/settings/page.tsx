@@ -15,11 +15,20 @@ import { useTheme } from '@/components/ThemeProvider';
 import { resolvePrimaryGroupKey } from '@/lib/primaryGroup';
 import { getCategoryLabel } from '@/lib/categories';
 import { formatMonth } from '@/lib/months';
+import { useI18n, type AppLanguage } from '@/lib/i18n';
+import { loadPremiumStatus, type PremiumStatus } from '@/lib/premium';
+import { restorePurchases, openSubscriptionManagement, friendlyPurchaseError } from '@/lib/purchases';
+import { signOutApp } from '@/lib/session';
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
   const { preference, setPreference } = useTheme();
+  const { t, language, setLanguage } = useI18n();
   const router = useRouter();
+  const [showSupporterBadge, setShowSupporterBadge] = useState(true);
+  const [premiumStatus, setPremiumStatus] = useState<PremiumStatus | null>(null);
+  const [premiumMessage, setPremiumMessage] = useState('');
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [notificationsOn, setNotificationsOn] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
   const [notificationMessage, setNotificationMessage] = useState('');
@@ -61,6 +70,10 @@ export default function SettingsPage() {
     supabase.rpc('is_app_admin').then(({ data, error }) => {
       if (!error) setIsAdmin(!!data);
       else setIsAdmin(isAllowlistedAdminEmail(user.email));
+    });
+    loadPremiumStatus().then((status) => {
+      setShowSupporterBadge(status.show_supporter_badge);
+      setPremiumStatus(status);
     });
   }, [user]);
 
@@ -118,7 +131,7 @@ export default function SettingsPage() {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOutApp();
     router.push('/');
   };
 
@@ -134,7 +147,7 @@ export default function SettingsPage() {
       setDeleting(false);
       return;
     }
-    await supabase.auth.signOut();
+    await signOutApp();
     router.push('/');
   };
 
@@ -143,7 +156,68 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="max-w-md mx-auto space-y-4">
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">Settings</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-gray-900 dark:text-slate-100">{t('settings')}</h1>
+
+        <section className="bg-[#B3121C] text-white rounded-2xl px-4 py-4 space-y-3">
+          <button onClick={() => router.push('/premium')} className="w-full text-left">
+            <span className="block text-[16px] font-semibold">{t('premiumTitle')}</span>
+            <span className="block text-[14px] text-white/80">
+              {premiumStatus?.is_premium
+                ? `${premiumStatus.source === 'gift' ? 'Gift month' : 'Monthly plan'}${premiumStatus.expires_at ? ` · expires ${new Date(premiumStatus.expires_at).toLocaleDateString()}` : ''}`
+                : t('premiumPrice')}
+            </span>
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              disabled={restoreBusy}
+              onClick={async () => {
+                setPremiumMessage('');
+                setRestoreBusy(true);
+                try {
+                  await restorePurchases();
+                  setPremiumStatus(await loadPremiumStatus());
+                  setPremiumMessage('Purchases restored for this account.');
+                } catch (err) {
+                  const friendly = friendlyPurchaseError(err);
+                  if (friendly) setPremiumMessage(friendly);
+                } finally {
+                  setRestoreBusy(false);
+                }
+              }}
+              className="min-h-[44px] rounded-full bg-white text-[#B3121C] font-semibold disabled:opacity-50"
+            >
+              {restoreBusy ? '…' : t('restore')}
+            </button>
+            <button
+              onClick={() => openSubscriptionManagement()}
+              className="min-h-[44px] rounded-full bg-white/15 text-white font-semibold"
+            >
+              Manage or cancel
+            </button>
+          </div>
+          {premiumMessage && <p className="text-[12px] text-white/80">{premiumMessage}</p>}
+        </section>
+        <button
+          onClick={() => router.push('/support')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]"
+        >
+          <span className="block text-[16px] font-semibold">{t('support')}</span>
+          <span className="block text-[14px] text-gray-500">{t('supportTitle')}</span>
+        </button>
+        <button
+          onClick={() => router.push('/messages')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]"
+        >
+          <span className="block text-[16px] font-semibold">{t('directMessages')}</span>
+          <span className="block text-[14px] text-gray-500">{t('messages')}</span>
+        </button>
+        <button
+          onClick={() => router.push('/pria')}
+          className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]"
+        >
+          <span className="block text-[16px] font-semibold">{t('askPria')}</span>
+          <span className="block text-[14px] text-gray-500">PRia</span>
+        </button>
 
         <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04] flex items-center gap-4">
           <UserAvatar avatar={avatar} userId={user.id} role={role} size={64} />
@@ -191,7 +265,41 @@ export default function SettingsPage() {
         </section>
 
         <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
-          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">Appearance</h2>
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">{t('language')}</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              ['en', t('english')],
+              ['hi', t('hindi')],
+              ['pa', t('punjabi')],
+              ['fr', t('french')],
+            ] as Array<[AppLanguage, string]>).map(([code, label]) => (
+              <button
+                key={code}
+                onClick={() => setLanguage(code)}
+                className={`min-h-[44px] rounded-xl text-[14px] font-semibold ${language === code ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">{t('showSupporterBadge')}</h2>
+          <button
+            onClick={async () => {
+              const next = !showSupporterBadge;
+              setShowSupporterBadge(next);
+              await supabase.rpc('set_supporter_badge_visible', { p_visible: next });
+            }}
+            className={`w-full min-h-[44px] rounded-xl font-semibold ${showSupporterBadge ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700'}`}
+          >
+            {showSupporterBadge ? '♥ On' : 'Off'}
+          </button>
+        </section>
+
+        <section className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm border border-black/[0.04]">
+          <h2 className="font-semibold text-gray-800 dark:text-slate-100 mb-3">{t('appearance')}</h2>
           <div className="grid grid-cols-3 gap-2">
             {(['light', 'dark', 'system'] as const).map((option) => (
               <button
@@ -199,14 +307,14 @@ export default function SettingsPage() {
                 onClick={() => setPreference(option)}
                 className={`min-h-[44px] rounded-xl text-[14px] font-semibold capitalize ${preference === option ? 'bg-red-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-100'}`}
               >
-                {option}
+                {option === 'light' ? t('light') : option === 'dark' ? t('dark') : t('system')}
               </button>
             ))}
           </div>
         </section>
 
         <button onClick={() => router.push('/help')} className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]">
-          <span className="block text-[16px] font-semibold">Help</span>
+          <span className="block text-[16px] font-semibold">{t('help')}</span>
           <span className="block text-[14px] text-gray-500">How to use the app</span>
         </button>
         <button onClick={() => router.push('/tips')} className="w-full bg-white dark:bg-slate-800 rounded-2xl px-4 py-3 min-h-[60px] text-left border border-black/[0.04]">
@@ -293,7 +401,7 @@ export default function SettingsPage() {
           onClick={handleLogout}
           className="w-full bg-white dark:bg-slate-800 text-red-600 rounded-2xl p-4 font-semibold border border-red-200 dark:border-red-800"
         >
-          Log out
+          {t('logOut')}
         </button>
 
         <button
@@ -305,7 +413,7 @@ export default function SettingsPage() {
       </div>
 
       {showDelete && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] px-4 pb-[calc(76px+env(safe-area-inset-bottom))]">
           <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 w-full max-w-sm">
             <h2 className="text-lg font-bold mb-2">Delete my account?</h2>
             <p className="text-sm text-gray-600 mb-4">This removes your profile and group memberships. This cannot be undone.</p>

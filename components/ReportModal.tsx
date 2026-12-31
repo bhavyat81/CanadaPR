@@ -3,8 +3,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { hapticSuccess } from '@/lib/haptics';
+import { REPORT_REASONS } from '@/lib/appVersion';
 
-const REPORT_REASONS = ['Spam', 'Harassment', 'Inappropriate Content', 'Hate Speech', 'Other'];
 const SUCCESS_MESSAGE_DURATION = 2000;
 
 interface ReportModalProps {
@@ -13,6 +13,7 @@ interface ReportModalProps {
   messageId: string;
   messageContent: string;
   groupMonth: string;
+  reportType?: 'message' | 'user';
   onClose: () => void;
 }
 
@@ -22,9 +23,11 @@ export default function ReportModal({
   messageId,
   messageContent,
   groupMonth,
+  reportType = 'message',
   onClose,
 }: ReportModalProps) {
   const [selectedReason, setSelectedReason] = useState<string | null>(null);
+  const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState(false);
@@ -41,7 +44,7 @@ export default function ReportModal({
     setSubmitting(true);
     setSubmitError(false);
 
-    const { error } = await supabase.from('reports').insert({
+    const payload: Record<string, unknown> = {
       reporter_id: reporterId,
       reported_user_id: reportedUserId,
       message_id: messageId,
@@ -49,7 +52,18 @@ export default function ReportModal({
       reason: selectedReason,
       group_month: groupMonth,
       status: 'pending',
-    });
+      note: note.trim() || null,
+      report_type: reportType,
+    };
+
+    let { error } = await supabase.from('reports').insert(payload);
+    if (error && /note|report_type/i.test(error.message || '')) {
+      const fallback = { ...payload };
+      delete fallback.note;
+      delete fallback.report_type;
+      const retry = await supabase.from('reports').insert(fallback);
+      error = retry.error;
+    }
 
     if (error) {
       console.error('Failed to submit report:', error);
@@ -65,7 +79,7 @@ export default function ReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-4 pb-[calc(76px+env(safe-area-inset-bottom))]"
       onClick={onClose}
     >
       <div
@@ -83,8 +97,10 @@ export default function ReportModal({
         ) : (
           <>
             <div className="px-6 pt-6 pb-4 border-b border-gray-100 dark:border-slate-700">
-              <h3 className="text-lg font-bold text-gray-800 dark:text-slate-100">Report Message</h3>
-              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">Why are you reporting this message?</p>
+              <h3 className="text-lg font-bold text-gray-800 dark:text-slate-100">
+                {reportType === 'user' ? 'Report user' : 'Report message'}
+              </h3>
+              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">Why are you reporting this?</p>
             </div>
 
             <div className="px-6 py-4 space-y-2">
@@ -92,7 +108,7 @@ export default function ReportModal({
                 <button
                   key={reason}
                   onClick={() => setSelectedReason(reason)}
-                  className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium border transition-colors ${
+                  className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium border transition-colors capitalize ${
                     selectedReason === reason
                       ? 'bg-red-50 dark:bg-red-900/30 border-red-400 dark:border-red-600 text-red-700 dark:text-red-300'
                       : 'bg-gray-50 dark:bg-slate-700 border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-600'
@@ -101,6 +117,12 @@ export default function ReportModal({
                   {reason}
                 </button>
               ))}
+              <textarea
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Optional note"
+                className="w-full min-h-[72px] rounded-xl border border-gray-200 dark:border-slate-600 px-3 py-2 text-sm bg-white dark:bg-slate-700"
+              />
             </div>
 
             <div className="px-6 pb-6 flex gap-3">
