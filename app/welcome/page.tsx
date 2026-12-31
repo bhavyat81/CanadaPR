@@ -477,7 +477,7 @@ export default function WelcomePage() {
       </div>
 
       {confirmHideAll && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4">
+        <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center px-4 pb-[calc(76px+env(safe-area-inset-bottom))]">
           <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 w-full max-w-sm">
             <h2 className="text-[18px] font-bold">Remove all from Home?</h2>
             <p className="text-[14px] text-gray-500 mt-2">This only hides the list on Home. You stay in every group, and chats remain available from Groups.</p>

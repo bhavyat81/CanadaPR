@@ -163,7 +163,7 @@ function CalculatorInner() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-[calc(96px+env(safe-area-inset-bottom))] page-fade-in">
       <div className="max-w-md mx-auto space-y-4">
         <div>
           <p className="text-[12px] font-semibold tracking-[0.12em] text-gray-400">EXPRESS ENTRY</p>

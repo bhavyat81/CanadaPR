@@ -1,6 +1,6 @@
 /** Client version stamped on new-app writes. Live 1.2.2 does not send this. */
 export const APP_CLIENT_VERSION = '1.3.0';
-export const APP_BUILD_NUMBER = '11';
+export const APP_BUILD_NUMBER = '12';
 export const DAILY_FREE_MESSAGE_LIMIT = 100;
 
 export const PREMIUM_PRODUCT_ID = 'com.bhavyat.canadapr.premium.monthly';

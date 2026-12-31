@@ -154,7 +154,7 @@ export default function CategoryClient() {
 
   if (!hasPrApplicationDate) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex items-center justify-center px-4 pb-[calc(76px+env(safe-area-inset-bottom))]">
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg p-8 w-full max-w-md text-center">
           <p className="text-4xl mb-4">📋</p>
           <h2 className="text-xl font-bold text-gray-800 dark:text-slate-100 mb-3">One quick step before joining</h2>
@@ -244,6 +244,7 @@ export default function CategoryClient() {
             return (
               <div key={year} className="rounded-xl overflow-hidden border border-gray-200 dark:border-slate-700">
                 <button
+                  type="button"
                   onClick={() => toggleYear(year)}
                   className="w-full flex items-center justify-between px-5 py-3 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors font-bold text-gray-800 dark:text-slate-100 text-lg"
                 >

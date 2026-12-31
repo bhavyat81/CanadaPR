@@ -7,6 +7,7 @@ import { useAuth } from '@/components/AuthProvider';
 import AvatarPickerModal from '@/components/AvatarPickerModal';
 import UserAvatar from '@/components/UserAvatar';
 import { generateMonths } from '@/lib/months';
+import MonthYearPicker from '@/components/MonthYearPicker';
 import { needsOnboarding } from '@/lib/onboarding';
 import { buildGroupKey, getCategoryLabel } from '@/lib/categories';
 import StreamBrowser from '@/components/StreamBrowser';
@@ -88,7 +89,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-6 pb-10">
+    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-6 pb-[calc(28px+env(safe-area-inset-bottom))]">
       <div className="max-w-md mx-auto">
         <p className="text-[13px] text-gray-500 mb-1">Step {step} of 4</p>
         <h1 className="text-[32px] font-bold tracking-tight text-gray-900 dark:text-slate-100 mb-5">
@@ -147,12 +148,7 @@ export default function OnboardingPage() {
 
         {step === 3 && (
           <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
-            <select value={month} onChange={(e) => setMonth(e.target.value)} className="w-full border border-gray-300 rounded-xl px-4 py-3">
-              <option value="">Select application month</option>
-              {MONTHS.map((item) => (
-                <option key={item.value} value={item.value}>{item.label}</option>
-              ))}
-            </select>
+            <MonthYearPicker value={month} onChange={setMonth} />
             <button disabled={!month} onClick={() => setStep(4)} className="w-full min-h-[48px] bg-red-600 text-white rounded-full font-semibold disabled:opacity-50">
               Continue
             </button>

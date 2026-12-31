@@ -15,9 +15,9 @@ export default function AvatarPickerModal({ currentAvatar, userId, onSelect, onC
   const [selected, setSelected] = useState(currentAvatar || 'emoji:🍁');
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex flex-col items-center justify-end z-50" onClick={onCancel}>
+    <div className="fixed inset-0 bg-black/60 flex flex-col items-center justify-end z-[70]" onClick={onCancel}>
       <div
-        className="bg-white dark:bg-slate-800 rounded-t-2xl w-full max-w-lg shadow-xl flex flex-col"
+        className="bg-white dark:bg-slate-800 rounded-t-2xl w-full max-w-lg shadow-xl flex flex-col pb-[calc(76px+env(safe-area-inset-bottom))]"
         style={{ maxHeight: '80vh' }}
         onClick={(e) => e.stopPropagation()}
       >

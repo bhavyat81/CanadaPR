@@ -62,10 +62,10 @@ export default function AccountSheet({
   ].filter((row) => row.show);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <div className="fixed inset-0 z-[70] flex items-end justify-center">
       <button className="absolute inset-0 bg-black/40" aria-label="Close account sheet" onClick={onClose} />
       <div
-        className="relative w-full max-w-lg bg-[#F4F6F6] dark:bg-slate-900 rounded-t-[24px] px-4 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-2xl"
+        className="relative w-full max-w-lg bg-[#F4F6F6] dark:bg-slate-900 rounded-t-[24px] px-4 pt-3 pb-[calc(88px+env(safe-area-inset-bottom))] shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-label="Account"

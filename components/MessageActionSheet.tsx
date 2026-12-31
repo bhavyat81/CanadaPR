@@ -33,8 +33,8 @@ export default function MessageActionSheet({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
-      <div className="bg-white rounded-t-2xl shadow-2xl w-full max-w-md pb-[env(safe-area-inset-bottom)]" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div className="bg-white rounded-t-2xl shadow-2xl w-full max-w-md pb-[calc(88px+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
         <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mt-3 mb-2" />
         {row('Reply', onReply)}
         {row('Copy', onCopy)}

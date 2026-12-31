@@ -413,7 +413,7 @@ export default function SettingsPage() {
       </div>
 
       {showDelete && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] px-4 pb-[calc(76px+env(safe-area-inset-bottom))]">
           <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 w-full max-w-sm">
             <h2 className="text-lg font-bold mb-2">Delete my account?</h2>
             <p className="text-sm text-gray-600 mb-4">This removes your profile and group memberships. This cannot be undone.</p>
