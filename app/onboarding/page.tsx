@@ -91,6 +91,15 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-6 pb-[calc(28px+env(safe-area-inset-bottom))]">
       <div className="max-w-md mx-auto">
+        {step < 5 && (
+          <button
+            type="button"
+            onClick={() => (step > 1 ? setStep(step - 1) : router.push('/welcome/'))}
+            className="min-h-[44px] text-red-600 font-semibold"
+          >
+            ← Back
+          </button>
+        )}
         <p className="text-[13px] text-gray-500 mb-1">Step {step} of 4</p>
         <h1 className="text-[32px] font-bold tracking-tight text-gray-900 dark:text-slate-100 mb-5">
           {step === 1 && 'Your profile'}

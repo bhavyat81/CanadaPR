@@ -937,7 +937,7 @@ export default function CategoryChat({
                 onContextMenu={(e) => { e.preventDefault(); setSelectedUserId(member.id); setShowMembers(false); }}
                 className="w-full flex items-center gap-3 min-h-[52px] text-left"
               >
-                <span className="text-sm font-medium">{member.display_name}</span>
+                <span className="min-w-0 flex-1 text-sm font-medium truncate">{member.display_name || 'Member'}</span>
                 {(member.role === 'admin' || member.role === 'creator_admin') && (
                   <span className="text-[10px] bg-red-600 text-white rounded-full px-1.5 py-0.5">Admin</span>
                 )}

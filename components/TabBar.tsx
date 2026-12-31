@@ -33,8 +33,8 @@ export default function TabBar() {
       const admin = !error ? !!data : isAllowlistedAdminEmail(user.email);
       setIsAdmin(admin);
       if (admin) {
-        supabase.rpc('get_pending_report_count').then(({ data: count }) => {
-          setPendingReports(Number(count ?? 0));
+        supabase.rpc('get_pending_report_count').then(({ data: count, error: countError }) => {
+          setPendingReports(countError ? 0 : Number(count ?? 0) || 0);
         });
       }
     });

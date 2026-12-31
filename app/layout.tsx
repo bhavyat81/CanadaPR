@@ -9,6 +9,7 @@ import DisclaimerGate from '@/components/DisclaimerGate';
 import TabBar from '@/components/TabBar';
 import AppMain from '@/components/AppMain';
 import AppBootstrap from '@/components/AppBootstrap';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { LanguageProvider } from '@/lib/i18n';
 
 export const metadata: Metadata = {
@@ -48,7 +49,9 @@ export default function RootLayout({
               <DisclaimerGate>
                 <AppBootstrap />
                 <Navbar />
-                <AppMain>{children}</AppMain>
+                <AppMain>
+                  <ErrorBoundary>{children}</ErrorBoundary>
+                </AppMain>
                 <TabBar />
               </DisclaimerGate>
             </SwipeBackProvider>

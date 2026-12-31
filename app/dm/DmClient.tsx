@@ -151,8 +151,8 @@ export default function DmClient() {
     >
       <div className="px-4 py-3 bg-white dark:bg-slate-800 border-b border-black/[0.04] flex items-center gap-3">
         <button onClick={() => router.push('/messages')} className="text-red-600 font-semibold min-h-[44px]">{t('back')}</button>
-        <button onClick={() => setProfileOpen(true)} className="font-semibold flex items-center gap-2">
-          {otherName}
+        <button onClick={() => setProfileOpen(true)} className="min-w-0 flex-1 font-semibold flex items-center gap-2">
+          <span className="truncate">{otherName}</span>
           {otherPremium && <PremiumBadge compact />}
         </button>
       </div>

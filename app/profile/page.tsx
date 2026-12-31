@@ -8,6 +8,7 @@ import { JOURNEY_STEPS, JOURNEY_STEP_EMOJIS, VISA_OFFICE_STEPS, VISA_OFFICES, fo
 import { hapticSuccess, hapticError } from '@/lib/haptics';
 import StreamBrowser from '@/components/StreamBrowser';
 import MonthYearPicker from '@/components/MonthYearPicker';
+import PageBack from '@/components/PageBack';
 import { getCategoryLabel } from '@/lib/categories';
 
 
@@ -191,7 +192,9 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-900 py-12 px-4 pb-28 page-fade-in">
-      <div className="max-w-lg mx-auto bg-white dark:bg-slate-800 rounded-2xl shadow-lg dark:shadow-slate-900/50 p-8 border border-transparent dark:border-slate-700">
+      <div className="max-w-lg mx-auto">
+        <PageBack href="/settings/" />
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg dark:shadow-slate-900/50 p-8 border border-transparent dark:border-slate-700">
         <div className="text-center mb-8">
           <div className="text-5xl mb-2 block mx-auto select-none">👤</div>
           <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Your Profile</h1>
@@ -344,6 +347,7 @@ export default function ProfilePage() {
             Delete My Account
           </button>
         </div>
+      </div>
       </div>
 
 

@@ -65,37 +65,38 @@ export default function AccountSheet({
     <div className="fixed inset-0 z-[70] flex items-end justify-center">
       <button className="absolute inset-0 bg-black/40" aria-label="Close account sheet" onClick={onClose} />
       <div
-        className="relative w-full max-w-lg bg-[#F4F6F6] dark:bg-slate-900 rounded-t-[24px] px-4 pt-3 pb-[calc(88px+env(safe-area-inset-bottom))] shadow-2xl"
+        className="relative w-full max-w-lg max-h-[min(88dvh,100%)] overflow-y-auto bg-[#F4F6F6] dark:bg-slate-900 rounded-t-[24px] px-4 pt-3 pb-[calc(88px+env(safe-area-inset-bottom))] shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-label="Account"
       >
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-300 dark:bg-slate-600" />
         <div className="flex items-start justify-between mb-4">
-          <div>
+          <div className="min-w-0 flex-1 pr-2">
             <p className="text-[11px] font-semibold tracking-[0.14em] text-gray-400">ACCOUNT</p>
-            <h2 className="text-[22px] font-bold text-gray-900 dark:text-slate-100 mt-1">
+            <h2 className="text-[22px] font-bold text-gray-900 dark:text-slate-100 mt-1 truncate">
               {userId ? `Welcome, ${displayName || 'there'}` : 'Welcome'}
             </h2>
-            <p className="text-[14px] text-gray-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[14px] text-gray-500 dark:text-slate-400 mt-0.5 truncate">
               {email || 'Sign in to join your group'}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full bg-white dark:bg-slate-800"
+            className="min-h-[44px] px-3 inline-flex items-center justify-center gap-1 rounded-full bg-white dark:bg-slate-800 text-[14px] font-semibold text-gray-700 dark:text-slate-200"
             aria-label="Close"
           >
             <X className="w-5 h-5" strokeWidth={1.8} />
+            Close
           </button>
         </div>
 
         {userId && (
           <div className="flex items-center gap-3 mb-4 px-1">
             <UserAvatar avatar={avatar} userId={userId} role={role} size={52} />
-            <div>
-              <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100">{displayName}</p>
-              <p className="text-[13px] text-gray-500">{email}</p>
+            <div className="min-w-0">
+              <p className="text-[16px] font-semibold text-gray-900 dark:text-slate-100 truncate">{displayName}</p>
+              <p className="text-[13px] text-gray-500 truncate">{email}</p>
             </div>
           </div>
         )}
@@ -115,7 +116,7 @@ export default function AccountSheet({
                   <Icon className="w-4 h-4" strokeWidth={1.8} />
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[16px] font-semibold text-gray-900 dark:text-slate-100">{row.label}</span>
+                  <span className="block text-[16px] font-semibold text-gray-900 dark:text-slate-100 truncate">{row.label}</span>
                   <span className="block text-[13px] text-gray-500 truncate">{row.subtitle}</span>
                 </span>
                 <ChevronRight className="w-4 h-4 text-gray-300" strokeWidth={1.8} />

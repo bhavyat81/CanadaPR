@@ -1,9 +1,11 @@
 'use client';
 import React from 'react';
+import Link from 'next/link';
 
 export default function TermsPage() {
   return (
-    <main className="max-w-xl mx-auto px-4 py-12">
+    <main className="max-w-xl mx-auto px-4 py-8 pb-28">
+      <Link href="/settings/" className="inline-flex min-h-[44px] items-center text-red-600 font-semibold">← Back</Link>
       <h1 className="text-3xl font-bold mb-8">Terms of Service</h1>
       <p>Welcome to <strong>Canada Chat</strong>! By using this app, you agree to these terms.</p>
       <h2 className="text-xl font-semibold mt-8 mb-2">Purpose</h2>

@@ -123,22 +123,30 @@ export default function AdminPage() {
       return;
     }
 
-    supabase.rpc('is_app_admin').then(({ data, error }) => {
-      const allowed = error ? isAllowlistedAdminEmail(user.email) : !!data;
-      setIsAdmin(allowed);
-      setAdminChecked(true);
-      if (!allowed) router.replace('/welcome');
-      else {
-        supabase.rpc('get_admin_premium_panel').then(({ data }) => {
-          if (data) setPremiumPanel(data as typeof premiumPanel);
-        });
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('is_app_admin');
+        const allowed = error ? isAllowlistedAdminEmail(user.email) : !!data;
+        setIsAdmin(allowed);
+        setAdminChecked(true);
+        if (!allowed) router.replace('/welcome');
+        else {
+          const panelResult = await supabase.rpc('get_admin_premium_panel');
+          if (!panelResult.error && panelResult.data) setPremiumPanel(panelResult.data as typeof premiumPanel);
+        }
+      } catch {
+        const allowed = isAllowlistedAdminEmail(user.email);
+        setIsAdmin(allowed);
+        setAdminChecked(true);
+        if (!allowed) router.replace('/welcome');
       }
-    });
+    })();
   }, [user, authLoading, router]);
 
   const loadOverview = async () => {
     setOverviewLoading(true);
     setOverviewError('');
+    try {
     const { data, error } = await supabase.rpc('get_admin_overview');
     if (error || !data) {
       setOverviewError('Admin overview needs the v2 database migration. Existing admin tools still work.');
@@ -154,6 +162,10 @@ export default function AdminPage() {
     setGroupCounts(payload.group_counts ?? []);
     setGroupUsers(payload.users_by_group ?? []);
     setOverviewLoading(false);
+    } catch {
+      setOverviewError('Could not load the admin overview. Try again.');
+      setOverviewLoading(false);
+    }
   };
 
   // Load data when tab changes
@@ -185,21 +197,27 @@ export default function AdminPage() {
 
   const loadReports = async () => {
     setReportsLoading(true);
-    const { data } = await supabase
+    try {
+    const { data, error } = await supabase
       .from('reports')
       .select('*')
       .order('created_at', { ascending: false });
 
+    if (error || !data) {
+      setReports([]);
+      setReportsLoading(false);
+      return;
+    }
+
     if (data) {
       // Fetch display names for reporters and reported users
-      const reporterIds = [...new Set((data as Report[]).map((r) => r.reporter_id))];
-      const reportedIds = [...new Set((data as Report[]).map((r) => r.reported_user_id))];
+      const reporterIds = [...new Set((data as Report[]).map((r) => r.reporter_id).filter(Boolean))];
+      const reportedIds = [...new Set((data as Report[]).map((r) => r.reported_user_id).filter(Boolean))];
       const allIds = [...new Set([...reporterIds, ...reportedIds])];
 
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, display_name')
-        .in('id', allIds);
+      const { data: profiles } = allIds.length
+        ? await supabase.from('profiles').select('id, display_name').in('id', allIds)
+        : { data: [] as Array<{ id: string; display_name: string }> };
 
       const nameMap: Record<string, string> = {};
       (profiles ?? []).forEach((p: { id: string; display_name: string }) => {
@@ -208,21 +226,29 @@ export default function AdminPage() {
 
       const enriched = (data as Report[]).map((r) => ({
         ...r,
-        reporter_name: nameMap[r.reporter_id] ?? r.reporter_id.slice(0, 8),
-        reported_name: nameMap[r.reported_user_id] ?? r.reported_user_id.slice(0, 8),
+        reporter_name: nameMap[r.reporter_id] ?? (r.reporter_id || 'Unknown').slice(0, 8),
+        reported_name: nameMap[r.reported_user_id] ?? (r.reported_user_id || 'Unknown').slice(0, 8),
       }));
       setReports(enriched);
     }
     setReportsLoading(false);
+    } catch {
+      setReports([]);
+      setReportsLoading(false);
+    }
   };
 
   const loadUsers = async () => {
     setUsersLoading(true);
-    const { data } = await supabase
-      .from('profiles')
-      .select('id, display_name, pr_category, pr_month, created_at')
-      .order('display_name', { ascending: true });
-    setUsers((data as UserProfile[]) ?? []);
+    try {
+      const { data } = await supabase
+        .from('profiles')
+        .select('id, display_name, pr_category, pr_month, created_at')
+        .order('display_name', { ascending: true });
+      setUsers((data as UserProfile[]) ?? []);
+    } catch {
+      setUsers([]);
+    }
     setUsersLoading(false);
   };
 
@@ -250,15 +276,20 @@ export default function AdminPage() {
 
   const loadPremium = async () => {
     setPremiumError('');
-    const { data, error } = await supabase.rpc('get_admin_premium_panel');
-    if (error || !data) {
-      setPremiumError('Premium panel needs schema_v125.');
+    try {
+      const { data, error } = await supabase.rpc('get_admin_premium_panel');
+      if (error || !data) {
+        setPremiumError('Premium tools need the v125 and v126 database migrations.');
+        setPremiumPanel(null);
+        return;
+      }
+      const panel = data as typeof premiumPanel;
+      setPremiumPanel(panel);
+      if (panel?.daily_limit) setDailyLimit(String(panel.daily_limit));
+    } catch {
+      setPremiumError('Could not load Premium admin data.');
       setPremiumPanel(null);
-      return;
     }
-    const panel = data as typeof premiumPanel;
-    setPremiumPanel(panel);
-    if (panel?.daily_limit) setDailyLimit(String(panel.daily_limit));
   };
 
   const handleDismissReport = async (reportId: string) => {
@@ -293,7 +324,7 @@ export default function AdminPage() {
   if (!user || !isAdmin) return null;
 
   const filteredUsers = users.filter((u) =>
-    u.display_name?.toLowerCase().includes(userSearch.toLowerCase())
+    (u.display_name || 'Unknown').toLowerCase().includes(userSearch.toLowerCase())
   );
 
   const statusColor: Record<string, string> = {
@@ -308,24 +339,25 @@ export default function AdminPage() {
         <div className="mb-6 flex items-center gap-3">
           <button
             onClick={() => router.push('/settings/')}
-            className="text-red-600 dark:text-red-400 font-bold text-lg"
+            className="min-h-[44px] text-red-600 dark:text-red-400 font-semibold"
             aria-label="Back"
           >
-            ←
+            ← Back
           </button>
           <h1 className="text-[28px] font-bold tracking-tight text-gray-900 dark:text-slate-100">Admin</h1>
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2 mb-6">
+        <div className="flex gap-2 mb-6 overflow-x-auto pb-1">
           {(['overview', 'monitoring', 'reports', 'users', 'stats', 'premium', 'faq'] as Tab[]).map((t) => (
             <button
               key={t}
+              type="button"
               onClick={() => setTab(t)}
-              className={`min-w-[30%] flex-1 py-2 rounded-xl text-sm font-semibold capitalize transition-colors ${
+              className={`shrink-0 min-h-[44px] px-4 rounded-xl text-sm font-semibold capitalize transition-colors ${
                 tab === t
                   ? 'bg-red-600 text-white'
-                  : 'bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700'
+                  : 'bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-700'
               }`}
             >
               {t}{t === 'reports' && (premiumPanel?.pending_reports ?? 0) > 0 ? ` (${premiumPanel?.pending_reports})` : ''}
@@ -437,7 +469,7 @@ export default function AdminPage() {
                           onClick={() => setSelectedGroup(selectedGroup === row.group_key ? null : row.group_key)}
                           className="w-full flex items-center justify-between text-left rounded-lg px-3 py-2 bg-gray-50 dark:bg-slate-700/50"
                         >
-                          <span className="text-sm text-gray-800 dark:text-slate-100">{row.group_key}</span>
+                          <span className="text-sm text-gray-800 dark:text-slate-100 truncate pr-3">{row.group_key}</span>
                           <span className="text-sm font-semibold">{row.count}</span>
                         </button>
                       ))}
@@ -448,8 +480,8 @@ export default function AdminPage() {
                       {groupUsers
                         .filter((userRow) => userRow.group_key === selectedGroup)
                         .map((userRow) => (
-                          <p key={`${userRow.group_key}-${userRow.user_id}`} className="text-xs text-gray-600 dark:text-slate-300">
-                            {userRow.display_name}
+                          <p key={`${userRow.group_key}-${userRow.user_id}`} className="text-xs text-gray-600 dark:text-slate-300 truncate">
+                            {userRow.display_name || 'Unknown'}
                           </p>
                         ))}
                     </div>
@@ -471,10 +503,10 @@ export default function AdminPage() {
               reports.map((r) => (
                 <div key={r.id} className="bg-white dark:bg-slate-800 rounded-xl p-4 shadow-sm border border-gray-100 dark:border-slate-700">
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="text-sm text-gray-800 dark:text-slate-100">
-                      <span className="font-semibold">{r.reporter_name}</span>
+                    <div className="min-w-0 text-sm text-gray-800 dark:text-slate-100">
+                      <span className="font-semibold break-words">{r.reporter_name || 'Unknown'}</span>
                       <span className="text-gray-500 dark:text-slate-400"> reported </span>
-                      <span className="font-semibold">{r.reported_name}</span>
+                      <span className="font-semibold break-words">{r.reported_name || 'Unknown'}</span>
                     </div>
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${statusColor[r.status] ?? statusColor.pending}`}>
                       {r.status}
@@ -549,7 +581,7 @@ export default function AdminPage() {
                   <div key={u.id} className="bg-white dark:bg-slate-800 rounded-xl px-4 py-3 shadow-sm border border-gray-100 dark:border-slate-700 flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-slate-600 flex items-center justify-center text-sm flex-shrink-0">👤</div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-800 dark:text-slate-100 truncate">{u.display_name}</p>
+                      <p className="text-sm font-semibold text-gray-800 dark:text-slate-100 truncate">{u.display_name || 'Unknown'}</p>
                       <p className="text-xs text-gray-500 dark:text-slate-400 truncate">
                         {u.pr_category ?? '—'} · {u.pr_month ?? '—'}
                       </p>
@@ -634,13 +666,13 @@ export default function AdminPage() {
                 <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
                   <h3 className="text-sm font-semibold mb-3">Premium users</h3>
                   {(premiumPanel?.subscribers ?? []).map((row) => (
-                    <p key={row.user_id} className="text-sm py-1">{row.display_name} · {row.source} · {row.product_id || 'plan'} · {row.expires_at ? new Date(row.expires_at).toLocaleDateString() : '—'}</p>
+                    <p key={row.user_id} className="text-sm py-1 truncate">{row.display_name || 'Unknown'} · {row.source} · {row.product_id || 'plan'} · {row.expires_at ? new Date(row.expires_at).toLocaleDateString() : '—'}</p>
                   ))}
                 </div>
                 <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
                   <h3 className="text-sm font-semibold mb-3">Supporters</h3>
                   {(premiumPanel?.supporters ?? []).map((row) => (
-                    <p key={row.user_id} className="text-sm py-1">{row.display_name} · tips {row.tip_count} · {row.supporter_until ? new Date(row.supporter_until).toLocaleDateString() : 'tip badge'}</p>
+                    <p key={row.user_id} className="text-sm py-1 truncate">{row.display_name || 'Unknown'} · tips {row.tip_count} · {row.supporter_until ? new Date(row.supporter_until).toLocaleDateString() : 'tip badge'}</p>
                   ))}
                 </div>
                 <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
@@ -652,13 +684,13 @@ export default function AdminPage() {
                 <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
                   <h3 className="text-sm font-semibold mb-3">Gifts</h3>
                   {(premiumPanel?.gifts ?? []).map((row) => (
-                    <p key={row.id} className="text-sm py-1">{row.buyer_name} → {row.recipient_name} · {row.status}</p>
+                    <p key={row.id} className="text-sm py-1 truncate">{row.buyer_name || 'Unknown'} → {row.recipient_name || 'Unknown'} · {row.status}</p>
                   ))}
                 </div>
                 <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-gray-100">
                   <h3 className="text-sm font-semibold mb-3">Recent tips</h3>
                   {(premiumPanel?.tips ?? []).slice(0, 20).map((row) => (
-                    <p key={row.id} className="text-sm py-1">{row.display_name} · ${(row.amount_cents / 100).toFixed(2)}</p>
+                    <p key={row.id} className="text-sm py-1 truncate">{row.display_name || 'Unknown'} · ${(row.amount_cents / 100).toFixed(2)}</p>
                   ))}
                 </div>
               </>

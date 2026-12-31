@@ -209,11 +209,11 @@ export default function TrackerPage() {
 
   // Sort members alphabetically by display_name (case-insensitive)
   const sortedMembers = [...members].sort((a, b) =>
-    a.display_name.localeCompare(b.display_name, undefined, { sensitivity: 'base' })
+    (a.display_name || '').localeCompare(b.display_name || '', undefined, { sensitivity: 'base' })
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 py-6 px-4 page-fade-in">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 py-6 px-4 pb-28 page-fade-in">
       <div className="max-w-2xl mx-auto">
         {/* Back button */}
         <div className="mb-3">

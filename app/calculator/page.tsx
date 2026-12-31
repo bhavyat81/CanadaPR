@@ -165,6 +165,7 @@ function CalculatorInner() {
   return (
     <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-[calc(96px+env(safe-area-inset-bottom))] page-fade-in">
       <div className="max-w-md mx-auto space-y-4">
+        <button type="button" onClick={() => router.push('/welcome/')} className="min-h-[44px] text-red-600 font-semibold">← Back</button>
         <div>
           <p className="text-[12px] font-semibold tracking-[0.12em] text-gray-400">EXPRESS ENTRY</p>
           <h1 className="text-[28px] font-bold tracking-tight text-gray-900 dark:text-slate-100">CRS calculator</h1>

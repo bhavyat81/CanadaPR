@@ -1,9 +1,11 @@
 'use client';
 import React from 'react';
+import Link from 'next/link';
 
 export default function PrivacyPage() {
   return (
-    <main className="max-w-xl mx-auto px-4 py-12">
+    <main className="max-w-xl mx-auto px-4 py-8 pb-28">
+      <Link href="/settings/" className="inline-flex min-h-[44px] items-center text-red-600 font-semibold">← Back</Link>
       <h1 className="text-3xl font-bold mb-8">Privacy Policy</h1>
       <p><strong>Canada Chat</strong> is committed to protecting your privacy. This policy explains what data we collect, how it is used, and your choices.</p>
       <h2 className="text-xl font-semibold mt-8 mb-2">What We Collect</h2>

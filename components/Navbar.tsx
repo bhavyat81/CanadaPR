@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Search } from 'lucide-react';
+import { Bell, ChevronLeft, Search } from 'lucide-react';
+import { navigateBack, parentRoute } from '@/lib/navigation';
 import { useAuth } from './AuthProvider';
 import AccountSheet from './AccountSheet';
 import UserAvatar from './UserAvatar';
@@ -15,12 +16,21 @@ export default function Navbar() {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [groupsNested, setGroupsNested] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [avatar, setAvatar] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [unread, setUnread] = useState(0);
+
+  useEffect(() => {
+    setGroupsNested(pathname.startsWith('/groups') && window.location.search.length > 1);
+  }, [pathname]);
+
+  const tabRoot = ['/welcome', '/groups', '/updates', '/settings', '/admin', '/', '/login', '/signup'].some(
+    (path) => pathname === path || pathname === `${path}/`
+  ) && !groupsNested;
 
   useEffect(() => {
     if (!user) {
@@ -34,6 +44,7 @@ export default function Navbar() {
 
     let cancelled = false;
     const load = async () => {
+      try {
       const [{ data: profile }, adminResult, unreadResult, notesResult] = await Promise.all([
         supabase.from('profiles').select('display_name, avatar, role').eq('id', user.id).maybeSingle(),
         supabase.rpc('is_app_admin'),
@@ -51,6 +62,11 @@ export default function Navbar() {
       } else {
         setUnread(notesResult.count ?? 0);
       }
+      } catch {
+        if (cancelled) return;
+        setDisplayName(user.email?.split('@')[0] || 'You');
+        setIsAdmin(isAllowlistedAdminEmail(user.email));
+      }
     };
     load();
     return () => {
@@ -66,10 +82,22 @@ export default function Navbar() {
       >
         <div className="max-w-3xl mx-auto px-4">
           <div className="flex items-center justify-between min-h-[56px] gap-3">
-            <Link href={user ? '/welcome' : '/'} className="flex items-center gap-2 min-h-[44px] min-w-0">
-              <Image src="/logo.png" alt="" width={32} height={32} className="rounded-lg bg-white/10" />
-              <span className="text-[17px] font-semibold tracking-tight truncate">Canada Chat</span>
-            </Link>
+            <div className="flex items-center gap-1 min-w-0">
+              {!tabRoot && (
+                <button
+                  type="button"
+                  onClick={() => navigateBack(router, parentRoute(pathname, typeof window !== 'undefined' ? window.location.search : ''))}
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full"
+                  aria-label="Back"
+                >
+                  <ChevronLeft className="w-6 h-6" strokeWidth={2} />
+                </button>
+              )}
+              <Link href={user ? '/welcome' : '/'} className="flex items-center gap-2 min-h-[44px] min-w-0">
+                <Image src="/logo.png" alt="" width={32} height={32} className="rounded-lg bg-white/10" />
+                <span className="text-[17px] font-semibold tracking-tight truncate">Canada Chat</span>
+              </Link>
+            </div>
 
             <div className="flex items-center gap-1">
               <button

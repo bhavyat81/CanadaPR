@@ -9,6 +9,7 @@ import UserAvatar from '@/components/UserAvatar';
 import PremiumBadge from '@/components/PremiumBadge';
 import { useI18n } from '@/lib/i18n';
 import { loadPublicBadges } from '@/lib/premium';
+import PageBack from '@/components/PageBack';
 
 interface ThreadRow {
   id: string;
@@ -67,6 +68,7 @@ export default function MessagesPage() {
   return (
     <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="max-w-md mx-auto space-y-4">
+        <PageBack href="/welcome/" />
         <h1 className="text-[28px] font-bold">{t('directMessages')}</h1>
         <p className="text-[14px] text-gray-500">Premium members can start a conversation. Anyone can reply, block, or report.</p>
         <div className="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-black/[0.04]">
@@ -80,7 +82,7 @@ export default function MessagesPage() {
                 className={`w-full text-left px-4 py-3 min-h-[68px] flex items-center gap-3 ${index > 0 ? 'border-t border-gray-100 dark:border-slate-700' : ''}`}
               >
                 <UserAvatar avatar={thread.avatar} userId={thread.otherId} size={40} />
-                <span className="font-semibold text-gray-900 dark:text-slate-100">{thread.name}</span>
+                <span className="min-w-0 flex-1 font-semibold text-gray-900 dark:text-slate-100 truncate">{thread.name}</span>
                 {thread.premium && <PremiumBadge compact />}
               </button>
             ))

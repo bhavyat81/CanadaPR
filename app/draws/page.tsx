@@ -86,7 +86,7 @@ export default function DrawsPage() {
   }, [draws, filter, search]);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 px-4 py-6 page-fade-in">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 px-4 py-6 pb-28 page-fade-in">
       <div className="max-w-2xl mx-auto">
         {/* Header */}
         <div className="flex items-center gap-3 mb-6">

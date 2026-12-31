@@ -7,9 +7,9 @@ import {
 } from './appVersion';
 import { mergeFaqOverrides, PRIA_FAQ } from './pria/faq';
 
-describe('1.3.0 build 12 helpers', () => {
-  it('uses build 12 and Apple subscription management', () => {
-    assert.equal(APP_BUILD_NUMBER, '12');
+describe('1.3.0 build 13 helpers', () => {
+  it('uses build 13 and Apple subscription management', () => {
+    assert.equal(APP_BUILD_NUMBER, '13');
     assert.equal(MANAGE_SUBSCRIPTIONS_ITMS, 'itms-apps://apps.apple.com/account/subscriptions');
   });
 

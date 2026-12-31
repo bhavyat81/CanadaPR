@@ -65,6 +65,7 @@ export default function LoginPage() {
           <div className="flex justify-center mb-4">
             <Image src="/logo.png" alt="Canada Chat" width={96} height={96} className="shadow-lg rounded-2xl" />
           </div>
+          <Link href="/" className="inline-flex min-h-[44px] items-center text-red-600 font-semibold mb-2">← Back</Link>
           <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">Welcome Back</h1>
           <p className="text-gray-500 dark:text-slate-400 mt-1">Log in to your Canada Chat account</p>
         </div>

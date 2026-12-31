@@ -210,7 +210,7 @@ export default function WelcomePage() {
   return (
     <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 px-4 pt-4 pb-28 page-fade-in">
       <div className="w-full max-w-md mx-auto space-y-5">
-        <p className="text-[22px] font-bold text-gray-900 dark:text-slate-100 px-1">{t('hello')}, {displayName}</p>
+        <p className="text-[22px] font-bold text-gray-900 dark:text-slate-100 px-1 truncate">{t('hello')}, {displayName}</p>
 
         <a
           href="mailto:bhavyat81@gmail.com?subject=Advertising%20on%20Canada%20Chat"
