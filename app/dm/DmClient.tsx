@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/AuthProvider';
@@ -11,8 +11,9 @@ import MessageLimitBanner from '@/components/MessageLimitBanner';
 import PremiumBadge from '@/components/PremiumBadge';
 import { useI18n } from '@/lib/i18n';
 import { isDailyLimitError, loadPremiumStatus, loadPublicBadges, type PremiumStatus } from '@/lib/premium';
-import { assignGift, configurePurchases, purchaseProduct } from '@/lib/purchases';
+import { assignGift, configurePurchases, friendlyPurchaseError, purchaseProduct } from '@/lib/purchases';
 import { GIFT_PRODUCT_ID } from '@/lib/appVersion';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 
 interface DmMessage {
   id: string;
@@ -38,6 +39,14 @@ export default function DmClient() {
   const [reportOpen, setReportOpen] = useState(false);
   const [reportMessage, setReportMessage] = useState<DmMessage | null>(null);
   const [ready, setReady] = useState(false);
+  const [giftBusy, setGiftBusy] = useState(false);
+  const keyboardHeight = useKeyboardHeight();
+  const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const scrollToBottom = () => {
+    endRef.current?.scrollIntoView({ block: 'end' });
+  };
 
   useEffect(() => {
     if (!loading && !user) router.push('/login');
@@ -86,6 +95,10 @@ export default function DmClient() {
     };
   }, [user, threadId]);
 
+  useEffect(() => {
+    if (ready) scrollToBottom();
+  }, [messages, ready, keyboardHeight]);
+
   const send = async () => {
     if (!threadId || !text.trim()) return;
     setError('');
@@ -99,6 +112,7 @@ export default function DmClient() {
     }
     setText('');
     setStatus(await loadPremiumStatus());
+    scrollToBottom();
   };
 
   const requestPremium = async () => {
@@ -108,15 +122,19 @@ export default function DmClient() {
   };
 
   const giftPremium = async () => {
-    if (!otherId) return;
+    if (!otherId || giftBusy) return;
     setError('');
+    setGiftBusy(true);
     try {
       const { transactionId } = await purchaseProduct(GIFT_PRODUCT_ID);
       if (!transactionId) throw new Error('The gift purchase did not return a transaction.');
       await assignGift(otherId, transactionId);
       setError('Gift sent. Any refund goes to you, the buyer.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send this gift.');
+      const message = friendlyPurchaseError(err);
+      if (message) setError(message);
+    } finally {
+      setGiftBusy(false);
     }
   };
 
@@ -127,7 +145,10 @@ export default function DmClient() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6F6] dark:bg-slate-900 flex flex-col">
+    <div
+      className="bg-[#F4F6F6] dark:bg-slate-900 flex flex-col"
+      style={{ flex: 1, minHeight: 0, paddingBottom: keyboardHeight }}
+    >
       <div className="px-4 py-3 bg-white dark:bg-slate-800 border-b border-black/[0.04] flex items-center gap-3">
         <button onClick={() => router.push('/messages')} className="text-red-600 font-semibold min-h-[44px]">{t('back')}</button>
         <button onClick={() => setProfileOpen(true)} className="font-semibold flex items-center gap-2">
@@ -164,6 +185,7 @@ export default function DmClient() {
             )}
           </button>
         ))}
+        <div ref={endRef} />
       </div>
       <MessageLimitBanner status={status} />
       {error && <p className="px-4 py-2 text-sm text-red-600">{error}</p>}
@@ -174,8 +196,12 @@ export default function DmClient() {
           </button>
         )}
         {status?.is_premium && otherId && (
-          <button onClick={giftPremium} className="min-h-[40px] px-3 rounded-full bg-red-50 text-red-700 text-[13px] font-semibold">
-            {t('giftPremium')}
+          <button
+            onClick={giftPremium}
+            disabled={giftBusy}
+            className="min-h-[40px] px-3 rounded-full bg-red-50 text-red-700 text-[13px] font-semibold disabled:opacity-50"
+          >
+            {giftBusy ? '…' : t('giftPremium')}
           </button>
         )}
         {otherId && (
@@ -192,8 +218,13 @@ export default function DmClient() {
         className="flex gap-2 p-3 bg-white dark:bg-slate-800 border-t border-gray-200 dark:border-slate-700"
       >
         <input
+          ref={inputRef}
           value={text}
           onChange={(event) => setText(event.target.value)}
+          onFocus={() => {
+            scrollToBottom();
+            inputRef.current?.scrollIntoView({ block: 'nearest' });
+          }}
           placeholder={t('typeMessage')}
           className="flex-1 min-h-[44px] rounded-full border border-gray-300 dark:border-slate-600 px-4 bg-white dark:bg-slate-700"
         />

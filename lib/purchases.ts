@@ -8,6 +8,14 @@ import {
   SUPPORTER_PRODUCT_ID,
   TIP_PRODUCTS,
 } from '@/lib/appVersion';
+import {
+  PURCHASES_UNAVAILABLE,
+  friendlyPurchaseError,
+  isPurchaseCancelled,
+  withTimeout,
+} from '@/lib/purchaseErrors';
+
+export { PURCHASES_UNAVAILABLE, friendlyPurchaseError, isPurchaseCancelled, withTimeout };
 
 export type PurchaseKind = 'premium' | 'gift' | 'tip' | 'supporter';
 
@@ -31,6 +39,14 @@ async function getPurchases() {
   return mod.Purchases;
 }
 
+async function ensurePurchasesReady(): Promise<void> {
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user?.id;
+  if (!userId) throw new Error('Please sign in again.');
+  const ready = await withTimeout(configurePurchases(userId));
+  if (!ready) throw new Error(PURCHASES_UNAVAILABLE);
+}
+
 export async function configurePurchases(userId: string): Promise<boolean> {
   if (!isNativeIos() || !IOS_KEY) return false;
   const Purchases = await getPurchases();
@@ -46,6 +62,7 @@ export async function configurePurchases(userId: string): Promise<boolean> {
 export async function listStoreProducts(): Promise<StoreProductInfo[]> {
   if (!isNativeIos() || !IOS_KEY) return fallbackCatalog();
   try {
+    await ensurePurchasesReady();
     const Purchases = await getPurchases();
     const ids = [
       PREMIUM_PRODUCT_ID,
@@ -53,7 +70,7 @@ export async function listStoreProducts(): Promise<StoreProductInfo[]> {
       SUPPORTER_PRODUCT_ID,
       ...TIP_PRODUCTS.map((tip) => tip.id),
     ];
-    const { products } = await Purchases.getProducts({ productIdentifiers: ids });
+    const { products } = await withTimeout(Purchases.getProducts({ productIdentifiers: ids }));
     return products.map((product) => ({
       id: product.identifier,
       title: product.title,
@@ -61,38 +78,58 @@ export async function listStoreProducts(): Promise<StoreProductInfo[]> {
       kind: kindFor(product.identifier),
     }));
   } catch {
-    return fallbackCatalog();
+    return [];
   }
 }
 
 export async function purchaseProduct(productId: string): Promise<{ transactionId: string | null }> {
   if (!isNativeIos() || !IOS_KEY) {
-    throw new Error('Purchases are available in the Canada Chat iOS app.');
+    throw new Error(PURCHASES_UNAVAILABLE);
   }
-  const Purchases = await getPurchases();
-  const { products } = await Purchases.getProducts({ productIdentifiers: [productId] });
-  const product = products[0];
-  if (!product) throw new Error('This product is not available yet.');
-  const result = await Purchases.purchaseStoreProduct({ product });
-  const transactionId =
-    result.transaction?.transactionIdentifier ||
-    result.productIdentifier ||
-    null;
-  await syncPurchaseWithServer(
-    kindFor(productId) === 'tip'
-      ? { tip_product_id: productId, tip_transaction_id: transactionId }
-      : {}
-  );
-  return { transactionId };
+  try {
+    await ensurePurchasesReady();
+    const Purchases = await getPurchases();
+    const { products } = await withTimeout(Purchases.getProducts({ productIdentifiers: [productId] }));
+    const product = products[0];
+    if (!product) throw new Error(PURCHASES_UNAVAILABLE);
+    const result = await withTimeout(Purchases.purchaseStoreProduct({ product }));
+    const transactionId =
+      result.transaction?.transactionIdentifier ||
+      result.productIdentifier ||
+      null;
+    await syncPurchaseWithServer(
+      kindFor(productId) === 'tip'
+        ? { tip_product_id: productId, tip_transaction_id: transactionId }
+        : {}
+    );
+    return { transactionId };
+  } catch (error) {
+    if (isPurchaseCancelled(error)) {
+      const cancelled = new Error('cancelled');
+      (cancelled as Error & { userCancelled?: boolean }).userCancelled = true;
+      throw cancelled;
+    }
+    throw new Error(PURCHASES_UNAVAILABLE);
+  }
 }
 
 export async function restorePurchases(): Promise<void> {
   if (!isNativeIos() || !IOS_KEY) {
-    throw new Error('Restore is available in the Canada Chat iOS app.');
+    throw new Error(PURCHASES_UNAVAILABLE);
   }
-  const Purchases = await getPurchases();
-  await Purchases.restorePurchases();
-  await syncPurchaseWithServer();
+  try {
+    await ensurePurchasesReady();
+    const Purchases = await getPurchases();
+    await withTimeout(Purchases.restorePurchases());
+    await syncPurchaseWithServer();
+  } catch (error) {
+    if (isPurchaseCancelled(error)) {
+      const cancelled = new Error('cancelled');
+      (cancelled as Error & { userCancelled?: boolean }).userCancelled = true;
+      throw cancelled;
+    }
+    throw new Error(PURCHASES_UNAVAILABLE);
+  }
 }
 
 export async function logOutPurchases(): Promise<void> {

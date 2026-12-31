@@ -40,7 +40,7 @@ export default function TabBar() {
     });
   }, [user, pathname]);
 
-  if (!user || pathname.startsWith('/chat') || pathname.startsWith('/dm')) return null;
+  if (!user || pathname.startsWith('/chat') || pathname.startsWith('/dm') || pathname.startsWith('/pria')) return null;
 
   const labels: Record<string, string> = {
     '/welcome': t('home'),

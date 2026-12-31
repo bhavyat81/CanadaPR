@@ -10,7 +10,7 @@ We don't provide legal or immigration advice. We just create groups so people ca
 
 Before releasing v1.2.0, run `supabase/schema_v120_canada_chat_v2.sql` in the Supabase SQL editor. The migration is additive and does not delete existing users, groups, or messages.
 
-## Deploy Canada Chat 1.3.0 (build 10)
+## Deploy Canada Chat 1.3.0 (build 11)
 
 Live 1.2.2 users stay on the current App Store build. These steps are additive.
 

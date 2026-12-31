@@ -7,7 +7,7 @@ import { useAuth } from '@/components/AuthProvider';
 import PageLoader from '@/components/PageLoader';
 import { useI18n } from '@/lib/i18n';
 import { loadPremiumStatus, type PremiumStatus } from '@/lib/premium';
-import { configurePurchases, openSubscriptionManagement, purchaseProduct, restorePurchases } from '@/lib/purchases';
+import { configurePurchases, friendlyPurchaseError, openSubscriptionManagement, purchaseProduct, restorePurchases } from '@/lib/purchases';
 import {
   PREMIUM_PERIOD_LABEL,
   PREMIUM_PRICE_LABEL,
@@ -40,7 +40,8 @@ export default function PremiumPage() {
       await action();
       setStatus(await loadPremiumStatus());
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not complete this purchase.');
+      const friendly = friendlyPurchaseError(err);
+      if (friendly) setMessage(friendly);
     } finally {
       setBusy(false);
     }

@@ -17,7 +17,7 @@ import { getCategoryLabel } from '@/lib/categories';
 import { formatMonth } from '@/lib/months';
 import { useI18n, type AppLanguage } from '@/lib/i18n';
 import { loadPremiumStatus, type PremiumStatus } from '@/lib/premium';
-import { restorePurchases, openSubscriptionManagement } from '@/lib/purchases';
+import { restorePurchases, openSubscriptionManagement, friendlyPurchaseError } from '@/lib/purchases';
 import { signOutApp } from '@/lib/session';
 
 export default function SettingsPage() {
@@ -28,6 +28,7 @@ export default function SettingsPage() {
   const [showSupporterBadge, setShowSupporterBadge] = useState(true);
   const [premiumStatus, setPremiumStatus] = useState<PremiumStatus | null>(null);
   const [premiumMessage, setPremiumMessage] = useState('');
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [notificationsOn, setNotificationsOn] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
   const [notificationMessage, setNotificationMessage] = useState('');
@@ -168,19 +169,24 @@ export default function SettingsPage() {
           </button>
           <div className="grid grid-cols-2 gap-2">
             <button
+              disabled={restoreBusy}
               onClick={async () => {
                 setPremiumMessage('');
+                setRestoreBusy(true);
                 try {
                   await restorePurchases();
                   setPremiumStatus(await loadPremiumStatus());
                   setPremiumMessage('Purchases restored for this account.');
                 } catch (err) {
-                  setPremiumMessage(err instanceof Error ? err.message : 'Could not restore purchases.');
+                  const friendly = friendlyPurchaseError(err);
+                  if (friendly) setPremiumMessage(friendly);
+                } finally {
+                  setRestoreBusy(false);
                 }
               }}
-              className="min-h-[44px] rounded-full bg-white text-[#B3121C] font-semibold"
+              className="min-h-[44px] rounded-full bg-white text-[#B3121C] font-semibold disabled:opacity-50"
             >
-              {t('restore')}
+              {restoreBusy ? '…' : t('restore')}
             </button>
             <button
               onClick={() => openSubscriptionManagement()}

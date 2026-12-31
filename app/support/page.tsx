@@ -6,7 +6,7 @@ import { Heart } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import PageLoader from '@/components/PageLoader';
 import { useI18n } from '@/lib/i18n';
-import { configurePurchases, purchaseProduct } from '@/lib/purchases';
+import { configurePurchases, friendlyPurchaseError, purchaseProduct } from '@/lib/purchases';
 import { SUPPORTER_PRODUCT_ID, TIP_PRODUCTS } from '@/lib/appVersion';
 import { navigateBack, parentRoute } from '@/lib/navigation';
 
@@ -32,7 +32,8 @@ export default function SupportPage() {
       await purchaseProduct(productId);
       router.push('/support/thanks');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not complete this tip.');
+      const friendly = friendlyPurchaseError(err);
+      if (friendly) setError(friendly);
     } finally {
       setBusy(null);
     }
